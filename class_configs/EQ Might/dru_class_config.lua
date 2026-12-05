@@ -120,6 +120,10 @@ local _ClassConfig = {
             "Everspring Jerkin of Tangled Briars",
             "Greenvale Jerkin",
         },
+        ['NatureSpirit'] = {
+            "Artifact of Greater Nature Spirit",
+            "Artifact of Nature Spirit",
+        },
     },
     ['AbilitySets']       = {
         ['HealingAura'] = {
@@ -338,7 +342,7 @@ local _ClassConfig = {
         ['PetSpell'] = {
             "Hierophant's Behest",    -- Level 64 EQM Custom
             "Nature Walker's Behest", -- Level 55
-            "Wanderer's Behest",      -- Level 42 EQM Custom lvl 42
+            "Wanderer's Behest",      -- Level 42 EQM Custom
         },
         ['Dawnstrike'] = {            -- I think better to just spam solstice strike
             "Dawnstrike",             -- Level 70
@@ -803,10 +807,10 @@ local _ClassConfig = {
                 end,
             },
             {
-                name = "Artifact of Nature Spirit",
+                name = "NatureSpirit",
                 type = "Item",
-                load_cond = function(self) return Config:GetSetting("UseDonorPet") and mq.TLO.FindItem("=Artifact of Nature Spirit")() end,
-                cond = function(self, _) return mq.TLO.Me.Pet.ID() == 0 end,
+                load_cond = function(self) return Config:GetSetting("UseDonorPet") and Core.GetResolvedActionMapItem('NatureSpirit') end,
+                cond = function(self, spell) return mq.TLO.Me.Pet.ID() == 0 end,
                 post_activate = function(self, spell, success)
                     if success and mq.TLO.Me.Pet.ID() > 0 then
                         mq.delay(50) -- slight delay to prevent chat bug with command issue
@@ -1100,9 +1104,9 @@ local _ClassConfig = {
         },
         ['PetSummon']        = {
             {
-                name = "Artifact of Nature Spirit",
+                name = "NatureSpirit",
                 type = "Item",
-                load_cond = function(self) return Config:GetSetting("UseDonorPet") and mq.TLO.FindItem("=Artifact of Nature Spirit")() end,
+                load_cond = function(self) return Config:GetSetting("UseDonorPet") and Core.GetResolvedActionMapItem('NatureSpirit') end,
                 active_cond = function(self, _) return mq.TLO.Me.Pet.ID() > 0 end,
                 post_activate = function(self, spell, success)
                     if success and mq.TLO.Me.Pet.ID() > 0 then
@@ -1114,9 +1118,7 @@ local _ClassConfig = {
             {
                 name = "PetSpell",
                 type = "Spell",
-                load_cond = function(self)
-                    return not Config:GetSetting("UseDonorPet") or not mq.TLO.FindItem("=Artifact of Nature Spirit")()
-                end,
+                load_cond = function(self) return not Config:GetSetting("UseDonorPet") or not Core.GetResolvedActionMapItem('NatureSpirit') end,
                 active_cond = function(self, _) return mq.TLO.Me.Pet.ID() > 0 end,
                 post_activate = function(self, spell, success)
                     if success and mq.TLO.Me.Pet.ID() > 0 then

@@ -638,19 +638,21 @@ return {
                 end,
             },
             {
-                name = "PetSpell",
-                type = "Spell",
-                load_cond = function(self)
-                    return Config:GetSetting('KeepPetMemmed') and (not Config:GetSetting('UseDonorPet') or not Core.GetResolvedActionMapItem('Razorclaw'))
-                end,
-                cond = function(self, spell)
-                    return mq.TLO.Me.Pet.ID() == 0
-                end,
-            },
-            {
                 name = "Razorclaw",
                 type = "Item",
                 load_cond = function(self) return Config:GetSetting("UseDonorPet") and Core.GetResolvedActionMapItem('Razorclaw') end,
+                cond = function(self, _) return mq.TLO.Me.Pet.ID() == 0 end,
+                post_activate = function(self, spell, success)
+                    if success and mq.TLO.Me.Pet.ID() > 0 then
+                        mq.delay(50) -- slight delay to prevent chat bug with command issue
+                        self:SetPetHold()
+                    end
+                end,
+            },
+            {
+                name = "PetSpell",
+                type = "Spell",
+                load_cond = function(self) return Config:GetSetting('KeepPetMemmed') and (not Config:GetSetting('UseDonorPet') or not Core.GetResolvedActionMapItem('Razorclaw')) end,
                 cond = function(self, _) return mq.TLO.Me.Pet.ID() == 0 end,
                 post_activate = function(self, spell, success)
                     if success and mq.TLO.Me.Pet.ID() > 0 then
@@ -829,9 +831,7 @@ return {
                 name = "PetSpell",
                 type = "Spell",
                 load_cond = function(self) return not Config:GetSetting("UseDonorPet") or not Core.GetResolvedActionMapItem('Razorclaw') end,
-                cond = function(self, spell)
-                    return mq.TLO.Me.Pet.ID() == 0
-                end,
+                active_cond = function(self, _) return mq.TLO.Me.Pet.ID() > 0 end,
                 post_activate = function(self, spell, success)
                     if success and mq.TLO.Me.Pet.ID() > 0 then
                         mq.delay(50) -- slight delay to prevent chat bug with command issue
