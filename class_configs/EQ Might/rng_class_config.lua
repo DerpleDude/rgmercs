@@ -41,6 +41,10 @@ return {
     ['Modes']             = {
         'DPS',
     },
+    ['PetPosition']       = {
+        SummonAA   = function() return Casting.CanUseAA("Summon Companion") and "Summon Companion" end,
+        RelocateAA = function() return Casting.CanUseAA("Companion's Relocation") and "Companion's Relocation" end,
+    },
     ['Themes']            = {
         ['DPS'] = {
             { element = ImGuiCol.TitleBgActive,    color = { r = 0.12, g = 0.32, b = 0.08, a = 0.8, }, },
@@ -75,6 +79,10 @@ return {
         ['OoW_Chest'] = {
             "Sunrider's Vest",
             "Bladewhipser Chain Vest of Journeys",
+        },
+        ['NatureSpirit'] = {
+            "Artifact of Greater Nature Spirit",
+            "Artifact of Nature Spirit",
         },
     },
     ['AbilitySets']       = {
@@ -278,6 +286,15 @@ return {
         ['Quickshot'] = {               -- 2-hit kick attack
             "QuickShot Discipline",     -- Level 61
         },
+        ['PetSpell'] = {
+            "Nature Walker's Behest", -- Level 67
+            "Wanderer's Behest",      -- Level 55 EQM Custom
+        },
+        ['Minionskin'] = {            --EQM Custom: HP/Regen/mitigation (May need to block druid HP buff line on pet)
+            "Major Minionskin",       -- Level 66 EQM Custom
+            "Greater Minionskin",     -- Level 56 EQM Custom
+            "Minionskin",             -- Level 43 EQM Custom
+        },
         -- ['JoltProcBuff'] = {
         --     "Jolting Blades", -- Level 54
         -- },
@@ -322,6 +339,23 @@ return {
             targetId = function(self) return { mq.TLO.Me.ID(), } end,
             cond = function(self, combat_state)
                 return combat_state == "Downtime" and Casting.OkayToBuff() and Casting.AmIBuffable()
+            end,
+        },
+        {
+            name = 'PetSummon',
+            targetId = function(self) return { mq.TLO.Me.ID(), } end,
+            load_cond = function(self) return Core.OnEMU() end,
+            cond = function(self, combat_state)
+                if mq.TLO.Me.Pet.ID() ~= 0 then return false end
+                return combat_state == "Downtime" and Core.CombatActionsCheck() and Casting.OkayToPetBuff() and Casting.AmIBuffable()
+            end,
+        },
+        { --Pet Buffs if we have one, timer because we don't need to constantly check this
+            name = 'PetBuff',
+            timer = 10,
+            targetId = function(self) return mq.TLO.Me.Pet.ID() > 0 and { mq.TLO.Me.Pet.ID(), } or {} end,
+            cond = function(self, combat_state)
+                return combat_state == "Downtime" and Core.CombatActionsCheck() and mq.TLO.Me.Pet.ID() > 0 and Casting.OkayToPetBuff()
             end,
         },
         {
@@ -736,6 +770,18 @@ return {
                     return not Config:GetSetting('DoMelee') and Casting.NoDiscActive() and Targeting.AggroCheckOkay()
                 end,
             },
+            {
+                name = "NatureSpirit",
+                type = "Item",
+                load_cond = function(self) return Config:GetSetting("UseDonorPet") and Core.GetResolvedActionMapItem('NatureSpirit') end,
+                cond = function(self, spell) return mq.TLO.Me.Pet.ID() == 0 end,
+                post_activate = function(self, spell, success)
+                    if success and mq.TLO.Me.Pet.ID() > 0 then
+                        mq.delay(50) -- slight delay to prevent chat bug with command issue
+                        self:SetPetHold()
+                    end
+                end,
+            },
         },
         ['Weaves']             = {
             {
@@ -884,6 +930,41 @@ return {
                 type = "AA",
                 cond = function(self, aaName, target)
                     return Casting.SelfBuffAACheck(aaName)
+                end,
+            },
+        },
+        ['PetSummon']          = {
+            {
+                name = "NatureSpirit",
+                type = "Item",
+                load_cond = function(self) return Config:GetSetting("UseDonorPet") and Core.GetResolvedActionMapItem('NatureSpirit') end,
+                active_cond = function(self, _) return mq.TLO.Me.Pet.ID() > 0 end,
+                post_activate = function(self, spell, success)
+                    if success and mq.TLO.Me.Pet.ID() > 0 then
+                        mq.delay(50) -- slight delay to prevent chat bug with command issue
+                        self:SetPetHold()
+                    end
+                end,
+            },
+            {
+                name = "PetSpell",
+                type = "Spell",
+                load_cond = function(self) return not Config:GetSetting("UseDonorPet") or not Core.GetResolvedActionMapItem('NatureSpirit') end,
+                active_cond = function(self, _) return mq.TLO.Me.Pet.ID() > 0 end,
+                post_activate = function(self, spell, success)
+                    if success and mq.TLO.Me.Pet.ID() > 0 then
+                        mq.delay(50) -- slight delay to prevent chat bug with command issue
+                        self:SetPetHold()
+                    end
+                end,
+            },
+        },
+        ['PetBuff']            = {
+            {
+                name = "Minionskin",
+                type = "Spell",
+                cond = function(self, spell)
+                    return Casting.PetBuffCheck(spell)
                 end,
             },
         },

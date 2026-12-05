@@ -529,6 +529,12 @@ return {
                 cond = function(self, spell)
                     return mq.TLO.Me.Pet.ID() == 0
                 end,
+                post_activate = function(self, spell, success)
+                    if success and mq.TLO.Me.Pet.ID() > 0 then
+                        mq.delay(50) -- slight delay to prevent chat bug with command issue
+                        self:SetPetHold()
+                    end
+                end,
             },
             {
                 name = "Paragon of Spirit",

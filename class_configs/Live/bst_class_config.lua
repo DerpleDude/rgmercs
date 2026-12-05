@@ -678,11 +678,11 @@ return {
         ['VinDisc'] = {
             -- Vindication Disc
             "Al`ele's Vindication VI", -- Level 130
-            "Xanathan's Vindication", -- Level 125
-            "Kejaan's Vindication",   -- Level 120
-            "Ikatiar's Vindication",  -- Level 115
-            "Venon's Vindication",    -- Level 110
-            "Al`ele's Vindication",   -- Level 102
+            "Xanathan's Vindication",  -- Level 125
+            "Kejaan's Vindication",    -- Level 120
+            "Ikatiar's Vindication",   -- Level 115
+            "Venon's Vindication",     -- Level 110
+            "Al`ele's Vindication",    -- Level 102
         },
         ['Demeanor'] = {
             "Apostetrios' Demeanor", -- Level 129
@@ -1037,6 +1037,12 @@ return {
                 type = "Spell",
                 cond = function(self, spell)
                     return mq.TLO.Me.Pet.ID() == 0
+                end,
+                post_activate = function(self, spell, success)
+                    if success and mq.TLO.Me.Pet.ID() > 0 then
+                        mq.delay(50) -- slight delay to prevent chat bug with command issue
+                        self:SetPetHold()
+                    end
                 end,
             },
             {
