@@ -1273,5 +1273,15 @@ return {
             Tooltip = "When to yield offensive rotations for healing:\n1 - Ignore (never)\n2 - Big Heal Point",
             ConfigType = "Advanced",
         },
+        ['UseDonorPet']       = {
+            DisplayName = "Summon Nature Spirit",
+            Group = "Abilities",
+            Header = "Pet",
+            Category = "Pet Summoning",
+            Index = 101,
+            Tooltip = "Use your Artifact of Nature Spirit to summon the donor mammoth pet.",
+            RequiresLoadoutChange = true, -- this is a load condition
+            Default = true,
+        },
     },
 }
