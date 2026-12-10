@@ -737,6 +737,7 @@ local _ClassConfig = {
             "Legacy of Nettles",       -- Level 70
             "Legacy of Bracken",       -- Level 65
             "Shield of Bracken",       -- Level 63
+            "Ancient: Legacy of Blades", --Level 60
             "Legacy of Thorn",         -- Level 59
             "Shield of Blades",        -- Level 58
             "Legacy of Spike",         -- Level 49
