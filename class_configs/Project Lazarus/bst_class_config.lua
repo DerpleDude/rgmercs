@@ -646,7 +646,7 @@ return {
                 name = "ManaRegenBuff",
                 type = "Spell",
                 cond = function(self, spell, target)
-                    return Casting.AddedBuffCheck(40585, target) and Casting.GroupBuffCheck(spell, target) -- Spiritual Rejuvenation
+                    return Casting.AddedBuffCheck({ 15260, 40585, }, target) and Casting.GroupBuffCheck(spell, target) -- Spiritual Enlightenment, Spiritual Rejuvenation
                 end,
             },
             {
@@ -746,17 +746,17 @@ return {
                 end,
             },
             {
-                name = "PetHaste",
-                type = "Spell",
-                cond = function(self, spell)
-                    return Casting.PetBuffCheck(spell, nil, true)
-                end,
-            },
-            {
                 name = "PetDamageProc",
                 type = "Spell",
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell)
+                end,
+            },
+            {
+                name = "PetHaste",
+                type = "Spell",
+                cond = function(self, spell)
+                    return not mq.TLO.Me.PetBuff("Roaring Spirit of Tirranun")() and Casting.PetBuffCheck(spell, nil, true)
                 end,
             },
             {
