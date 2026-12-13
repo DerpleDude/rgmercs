@@ -74,6 +74,7 @@ end
 function Combat.SetMainAssist()
     local inRaid = mq.TLO.Raid.Members() > 0
     local inGroup = mq.TLO.Raid.Members() == 0 and mq.TLO.Group()
+    local groupMAInRaid = inRaid and Config:GetSetting('RaidAssistTarget') == 4
 
     if Config:GetSetting('UseAssistList') then
         if #Config:GetSetting('AssistList') > 0 then
@@ -91,7 +92,7 @@ function Combat.SetMainAssist()
                 end
             end
         end
-    elseif inRaid then
+    elseif inRaid and not groupMAInRaid then
         Logger.log_verbose("SetMainAssist: Checking Raid Assist.")
         local raidAssistSpawn = mq.TLO.Raid.MainAssist(Config:GetSetting('RaidAssistTarget'))
         if raidAssistSpawn() and (raidAssistSpawn.ID() or 0) > 0 and not raidAssistSpawn.Dead() then
@@ -101,7 +102,7 @@ function Combat.SetMainAssist()
             end
             return
         end
-    elseif inGroup then
+    elseif inGroup or groupMAInRaid then
         Logger.log_verbose("SetMainAssist: Checking Group Assist.")
         local groupAssistSpawn = mq.TLO.Group.MainAssist
         if groupAssistSpawn() and (groupAssistSpawn.ID() or 0) > 0 and not groupAssistSpawn.Dead() then

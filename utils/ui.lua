@@ -4145,7 +4145,7 @@ end
 function Ui.GetAssistWarningString()
     local warningString
     if not Config:GetSetting('UseAssistList') then
-        if mq.TLO.Raid.Members() == 0 and mq.TLO.Group() then
+        if (mq.TLO.Raid.Members() == 0 and mq.TLO.Group()) or (mq.TLO.Raid.Members() > 0 and Config:GetSetting('RaidAssistTarget') == 4) then
             if not mq.TLO.Group.MainAssist() then
                 warningString = "Warning: NO GROUP MA ASSIGNED - PLEASE SET ONE!"
             elseif mq.TLO.Group.MainAssist.ID() == 0 then

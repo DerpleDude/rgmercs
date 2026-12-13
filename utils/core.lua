@@ -406,12 +406,13 @@ function Core.SetTarget(targetId, ignoreBuffPopulation)
 end
 
 --- Returns the target ID of the group or raid main assist via TLO,
---- preferring raid assist when in a raid.
+--- preferring raid assist when in a raid unless Raid Assist Target is Group MA.
 ---@return number Spawn ID of the assist's current target, or 0.
 function Core.GetGroupOrRaidAssistTargetId()
     local targetId = 0
-    if mq.TLO.Raid.Members() > 0 then
-        local assistTarg = Config:GetSetting('RaidAssistTarget')
+    local inRaid = mq.TLO.Raid.Members() > 0
+    local assistTarg = inRaid and Config:GetSetting('RaidAssistTarget') or 0
+    if inRaid and assistTarg < 4 then
         targetId = ((mq.TLO.Me.RaidAssistTarget(assistTarg) and mq.TLO.Me.RaidAssistTarget(assistTarg).ID()) or 0)
     elseif mq.TLO.Group.Members() > 0 then
         --- @diagnostic disable-next-line: undefined-field
