@@ -4,6 +4,7 @@ local Casting    = require("utils.casting")
 local Combat     = require("utils.combat")
 local Config     = require("utils.config")
 local Core       = require("utils.core")
+local Entries    = require("utils.entries")
 local Globals    = require("utils.globals")
 local Logger     = require("utils.logger")
 local Modules    = require("utils.modules")
@@ -345,7 +346,7 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                     break
                 end
 
-                if fnRotationCond and (Casting.CastSent or startState ~= "Combat" or #targetTable > 1) then
+                if fnRotationCond and lastStepIdx > 0 and (Casting.CastSent or startState ~= "Combat" or #targetTable > 1) then
                     local start = string.format("%.03f", Globals.GetTimeMS())
                     local condPass = Core.SafeCallFunc("\tRotation Condition Loop Re-Check", fnRotationCond, caller, startState)
                     -- The saved combat state can't change mid-rotation, so look for a fight that started or ended during a cast
@@ -382,7 +383,11 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                 entry.lastCondTimeSpent = 0
                 entry.lastExecTimeSpent = 0
 
-                for _, targetId in ipairs(targetTable) do
+                -- Spells and songs that aren't ready can't be used on any target unless we can memorize them
+                local needsReady = not bAllowMem and Entries.IsGemmed(entry)
+                local canCast = not needsReady or Casting.CastReady(resolvedActionMap[entry.name])
+
+                for _, targetId in ipairs(canCast and targetTable or {}) do
                     if targetId and targetId > 0 then
                         local condStart = string.format("%.03f", Globals.GetTimeMS())
                         local pass, active = Rotation.TestConditionForEntry(caller, resolvedActionMap, entry, targetId)
@@ -411,6 +416,8 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                                 entryHadSuccess = true
                                 if isGroup then break end
                             end
+
+                            if needsReady and not Casting.CastReady(resolvedActionMap[entry.name]) then break end
                         end
 
                         if Globals.PauseMain then

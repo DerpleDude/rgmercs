@@ -770,6 +770,7 @@ function UnitTests.RunAll()
     -- Rotation condition re-check tests
     do
         local origAbilityReady, origUseAbility, origWaitCastFinish = Casting.AbilityReady, Casting.UseAbility, Casting.WaitCastFinish
+        local origCastReady, origTestCondition, origExecEntry = Casting.CastReady, Rotation.TestConditionForEntry, Rotation.ExecEntry
         local origDoCmd, origCombatState, origGetSetting, origGetTimeMS = Core.DoCmd, Combat.GetCombatState, Config.GetSetting, Globals.GetTimeMS
         local origState, origPause, origStop = Globals.CurrentState, Globals.PauseMain, Globals.StopCast
         local clock, liveState, sentAtCommand = 0, nil, nil
@@ -824,8 +825,8 @@ function UnitTests.RunAll()
         local entries = abilities("Refused", "Refused", "Refused", "Refused")
         assertEq("Rotation re-check: one target, nothing cast", runRotation("Combat", "Combat", entries, { 1, }), 0)
         assertEq("Rotation re-check: skipped check reports no time", entries[4].lastRotationCondTimeSpent, 0)
-        assertEq("Rotation re-check: several targets check every entry", runRotation("Combat", "Downtime", entries, { 1, 2, }), 4)
-        assertEq("Rotation re-check: downtime checks every entry", runRotation("Downtime", "Combat", entries, { 1, }), 4)
+        assertEq("Rotation re-check: several targets check every entry after the first", runRotation("Combat", "Downtime", entries, { 1, 2, }), 3)
+        assertEq("Rotation re-check: downtime checks every entry after the first", runRotation("Downtime", "Combat", entries, { 1, }), 3)
         assertEq("Rotation re-check: once after a cast", runRotation("Combat", "Combat", abilities("Cast", "Refused", "Refused"), { 1, }), 1)
 
         entries = abilities("Refused", "Refused")
@@ -865,6 +866,57 @@ function UnitTests.RunAll()
         entries = abilities("Success")
         runRotation("Combat", "Combat", entries, { 1, })
         assertEq("Rotation timing: total is kept when a success ends the rotation", entries[1].lastTotalTimeSpent, 500)
+
+        --- Runs one entry on two targets and counts how many targets had their conditions tested.
+        ---@param entryType string Entry type.
+        ---@param ready boolean True if the spell is ready.
+        ---@param allowMem boolean True if the rotation can memorize spells.
+        ---@return number tested Targets whose conditions were tested.
+        ---@return table entry The entry that was run.
+        local function countTested(entryType, ready, allowMem)
+            local tested = 0
+            local entry = { name = "Test", type = entryType, lastRun = { pass = true, active = true, }, }
+            Casting.CastReady = function() return ready end
+            Rotation.TestConditionForEntry = function()
+                tested = tested + 1
+                return false, false
+            end
+            Rotation.Run(caller, { entry, }, { 1, 2, }, {}, 1, 1, allowMem, false, nil, {})
+            return tested, entry
+        end
+
+        for _, entryType in ipairs({ "Spell", "Song", }) do
+            local tested, entry = countTested(entryType, false, false)
+            assertEq(string.format("Rotation ready check: %s that isn't ready is skipped", entryType), tested, 0)
+            assertEq(string.format("Rotation ready check: skipped %s shows as failed", entryType), entry.lastRun.pass or entry.lastRun.active, false)
+            assertEq(string.format("Rotation ready check: ready %s is tested", entryType), (countTested(entryType, true, false)), 2)
+            assertEq(string.format("Rotation ready check: %s we can memorize is tested", entryType), (countTested(entryType, false, true)), 2)
+        end
+        assertEq("Rotation ready check: other types are always tested", (countTested("AA", false, false)), 2)
+
+        --- Runs one spell on two targets that both need it and counts how many targets had their conditions tested.
+        ---@param readyAfter boolean True if the spell is still ready after the first target.
+        ---@param allowMem boolean True if the rotation can memorize spells.
+        ---@return number tested Targets whose conditions were tested.
+        local function countAfterCast(readyAfter, allowMem)
+            local tested, ready = 0, true
+            Casting.CastReady = function() return ready end
+            Rotation.TestConditionForEntry = function()
+                tested = tested + 1
+                return true, false
+            end
+            Rotation.ExecEntry = function()
+                ready = readyAfter
+                return true, false
+            end
+            Rotation.Run(caller, { { name = "Test", type = "Spell", }, }, { 1, 2, }, {}, 1, 1, allowMem, false, nil, {})
+            return tested
+        end
+
+        assertEq("Rotation ready check: a cast that uses up the spell ends the entry", countAfterCast(false, false), 1)
+        assertEq("Rotation ready check: a spell that's still ready goes to the next target", countAfterCast(true, false), 2)
+        assertEq("Rotation ready check: a spell we can memorize goes to the next target", countAfterCast(false, true), 2)
+        Casting.CastReady, Rotation.TestConditionForEntry, Rotation.ExecEntry = origCastReady, origTestCondition, origExecEntry
 
         Casting.WaitCastFinish = nop
         Core.DoCmd = function()

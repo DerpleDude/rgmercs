@@ -617,7 +617,7 @@ return {
                 type = "Spell",
                 load_cond = function(self) return Config:GetSetting('PetGuardChoice') == 2 end,
                 cond = function(self, spell)
-                    return Casting.CastReady(spell) and Casting.PetBuffCheck(spell)
+                    return Casting.PetBuffCheck(spell)
                 end,
             },
             {
@@ -625,7 +625,7 @@ return {
                 type = "Spell",
                 load_cond = function(self) return Config:GetSetting('PetGuardChoice') == 3 end,
                 cond = function(self, spell)
-                    return Casting.CastReady(spell) and Casting.PetBuffCheck(spell)
+                    return Casting.PetBuffCheck(spell)
                 end,
             },
         },

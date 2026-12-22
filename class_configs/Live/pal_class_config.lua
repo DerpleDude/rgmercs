@@ -1623,7 +1623,6 @@ local _ClassConfig = {
                 type = "Spell",
                 load_cond = function(self) return Core.IsTanking() end,
                 cond = function(self, spell)
-                    if not Casting.CastReady(spell) then return false end
                     return Casting.SelfBuffCheck(spell)
                 end,
             },
@@ -1639,7 +1638,6 @@ local _ClassConfig = {
                 type = "Spell",
                 load_cond = function(self) return Config:GetSetting('DoSteelProc') end,
                 cond = function(self, spell)
-                    if not Casting.CastReady(spell) then return false end
                     return Casting.SelfBuffCheck(spell)
                 end,
             },

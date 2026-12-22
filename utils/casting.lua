@@ -1467,12 +1467,25 @@ function Casting.SpellLoaded(spell)
     return mq.TLO.Me.Gem(spell.RankName.Name())() ~= nil
 end
 
+--- Returns the rank of a spell or song that we have scribed.
+---@param spell MQSpell The spell or song to look up.
+---@return MQSpell The scribed rank, or the spell itself if we don't have it.
+function Casting.GetRankSpell(spell)
+    local rankSpell = mq.TLO.Me.Spell(spell.Name())
+    local spellGroup = spell.SpellGroup() or 0
+    -- Make sure we have the correct spell, not one sharing the name
+    if rankSpell() and (rankSpell.ID() == spell.ID() or (spellGroup > 0 and rankSpell.SpellGroup() == spellGroup)) then
+        return rankSpell
+    end
+    return mq.TLO.Spell(spell.RankName.ID())
+end
+
 --- Checks if the spell is ready to cast (not in refresh, no gem timer).
 ---@param spell MQSpell The spell to check via Me.SpellReady.
 ---@return boolean True if the spell's gem timer has cleared.
 function Casting.CastReady(spell)
     if not spell or not spell() then return false end
-    return mq.TLO.Me.SpellReady(spell.RankName.Name())()
+    return mq.TLO.Me.SpellReady(Casting.GetRankSpell(spell).Name())()
 end
 
 --- Returns whether RGMercs may manage the given spell gem slot; false when the user has disabled it.

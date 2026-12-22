@@ -593,9 +593,6 @@ local _ClassConfig = {
                 name = "SpellAbsorbSong",
                 type = "Song",
                 load_cond = function(self) return Config:GetSetting('UseSpellAbsorb') end,
-                cond = function(self, songSpell)
-                    return Casting.CastReady(songSpell)
-                end,
             },
             {
                 name = "SwarmpetSong",
