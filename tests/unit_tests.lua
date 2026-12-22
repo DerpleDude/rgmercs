@@ -1,7 +1,11 @@
 ---@diagnostic disable: duplicate-set-field, need-check-nil
+local Casting   = require("utils.casting")
 local Combat    = require("utils.combat")
+local Config    = require("utils.config")
+local Core      = require("utils.core")
 local Globals   = require("utils.globals")
 local Logger    = require("utils.logger")
+local Rotation  = require("utils.rotation")
 local Strings   = require("utils.strings")
 local Targeting = require("utils.targeting")
 
@@ -702,6 +706,127 @@ function UnitTests.RunAll()
         checkSentence("Intent FightTo none",
             Pull:BuildIntentSentence({ mode = "FightTo", fightToKind = "none", }), false, "Set a Fight To target first.")
     end
+
+    -- Rotation condition re-check tests
+    do
+        local origAbilityReady, origUseAbility, origWaitCastFinish = Casting.AbilityReady, Casting.UseAbility, Casting.WaitCastFinish
+        local origDoCmd, origCombatState, origGetSetting, origGetTimeMS = Core.DoCmd, Combat.GetCombatState, Config.GetSetting, Globals.GetTimeMS
+        local origState, origPause, origStop = Globals.CurrentState, Globals.PauseMain, Globals.StopCast
+        local clock, liveState, sentAtCommand = 0, nil, nil
+        local caller = { SetCurrentRotationState = function() end, }
+        local nop = function() end
+
+        Globals.PauseMain = false
+        Globals.StopCast = false
+        Globals.GetTimeMS = function() return clock end
+        Config.GetSetting = function(self, setting, ...)
+            if setting == 'ChaseOn' then return false end
+            return origGetSetting(self, setting, ...)
+        end
+        Combat.GetCombatState = function() return liveState end
+        Casting.AbilityReady = function() return true end
+        Casting.UseAbility = function(name)
+            clock = clock + 500
+            if name == "Cast" then Casting.CastSent = true end
+            return name == "Success"
+        end
+
+        --- Runs a rotation of entries that each take 500 ms, with a rotation condition that takes 40 ms.
+        ---@param state string Saved combat state.
+        ---@param live string Live combat state.
+        ---@param entries table Array of rotation entries.
+        ---@param targets table Array of spawn IDs.
+        ---@param failAt number? Check number the rotation condition fails on.
+        ---@return number checks Times the rotation condition ran.
+        ---@return boolean fightChanged True if a fight starting or ending cut the rotation short.
+        local function runRotation(state, live, entries, targets, failAt)
+            local checks = 0
+            Globals.CurrentState = state
+            liveState = live
+            Casting.CastSent = true
+            local _, _, fightChanged = Rotation.Run(caller, entries, targets, {}, 1, 1, false, false, function(_, combatState)
+                checks = checks + 1
+                clock = clock + 40
+                return combatState == state and checks ~= failAt
+            end, {})
+            return checks, fightChanged
+        end
+
+        --- Builds one ability entry per name; "Cast" sends a cast and fails, "Success" succeeds.
+        ---@param ... string Ability names.
+        ---@return table entries The rotation entries.
+        local function abilities(...)
+            local entries = {}
+            for i, name in ipairs({ ..., }) do entries[i] = { name = name, type = "Ability", } end
+            return entries
+        end
+
+        local entries = abilities("Refused", "Refused", "Refused", "Refused")
+        assertEq("Rotation re-check: one target, nothing cast", runRotation("Combat", "Combat", entries, { 1, }), 0)
+        assertEq("Rotation re-check: skipped check reports no time", entries[4].lastRotationCondTimeSpent, 0)
+        assertEq("Rotation re-check: several targets check every entry", runRotation("Combat", "Downtime", entries, { 1, 2, }), 4)
+        assertEq("Rotation re-check: downtime checks every entry", runRotation("Downtime", "Combat", entries, { 1, }), 4)
+        assertEq("Rotation re-check: once after a cast", runRotation("Combat", "Combat", abilities("Cast", "Refused", "Refused"), { 1, }), 1)
+
+        entries = abilities("Refused", "Refused")
+        entries[1].pre_activate = nop
+        assertEq("Rotation re-check: checked after pre_activate", runRotation("Combat", "Combat", entries, { 1, }), 1)
+        entries = abilities("Refused", "Refused")
+        entries[1].post_activate = nop
+        assertEq("Rotation re-check: checked after post_activate", runRotation("Combat", "Combat", entries, { 1, }), 1)
+        local postRuns = 0
+        entries = abilities("Refused")
+        entries[1].post_activate = function() postRuns = postRuns + 1 end
+        runRotation("Combat", "Combat", entries, { 1, })
+        Casting.AbilityReady = function() return false end
+        runRotation("Combat", "Combat", entries, { 1, })
+        Casting.AbilityReady = function() return true end
+        assertEq("ExecEntry: post_activate only runs when the ability was ready", postRuns, 1)
+
+        entries = abilities("Refused", "Refused")
+        entries[1] = { name = "Custom", type = "CustomFunc", custom_func = nop, }
+        assertEq("Rotation re-check: checked after a custom function", runRotation("Combat", "Combat", entries, { 1, }), 1)
+
+        entries = abilities("Cast", "Cast", "Refused")
+        local _, fightChanged = runRotation("Combat", "Combat", entries, { 1, }, 2)
+        assertEq("Rotation re-check: stops when the condition fails", entries[3].lastRun, nil)
+        assertEq("Rotation re-check: a failed condition isn't a fight change", fightChanged, false)
+        assertEq("Rotation re-check: stopping check reports its time", entries[3].lastRotationCondTimeSpent, 40)
+
+        entries = abilities("Cast", "Refused")
+        _, fightChanged = runRotation("Combat", "Downtime", entries, { 1, })
+        assertEq("Rotation re-check: stops when the fight ended during a cast", entries[2].lastRun, nil)
+        assertEq("Rotation re-check: reports a fight change", fightChanged, true)
+
+        entries = abilities("Cast", "Refused")
+        runRotation("Downtime", "Combat", entries, { 1, })
+        assertEq("Rotation re-check: stops when a fight started during a cast", entries[2].lastRun, nil)
+
+        entries = abilities("Success")
+        runRotation("Combat", "Combat", entries, { 1, })
+        assertEq("Rotation timing: total is kept when a success ends the rotation", entries[1].lastTotalTimeSpent, 500)
+
+        Casting.WaitCastFinish = nop
+        Core.DoCmd = function()
+            sentAtCommand = Casting.CastSent
+            Casting.SetLastCastResult(Globals.Constants.CastResults.CAST_SUCCESS)
+            Globals.StopCast = true
+        end
+        Casting.CastSent = false
+        Casting.RunCastLoop({ cmd = "", readyCheck = function() return true end, actionName = "Test", castTime = 0, fireAndForget = true, })
+        assertEq("CastSent: not set by a fire and forget instant", sentAtCommand, false)
+        Casting.RunCastLoop({ cmd = "", readyCheck = function() return true end, actionName = "Test", castTime = 1, retryCount = 0, })
+        assertEq("CastSent: set before a cast we wait on", sentAtCommand, true)
+
+        Casting.AbilityReady, Casting.UseAbility, Casting.WaitCastFinish = origAbilityReady, origUseAbility, origWaitCastFinish
+        Core.DoCmd, Combat.GetCombatState, Config.GetSetting, Globals.GetTimeMS = origDoCmd, origCombatState, origGetSetting, origGetTimeMS
+        Globals.CurrentState, Globals.PauseMain, Globals.StopCast = origState, origPause, origStop
+        Casting.SetLastCastResult(Globals.Constants.CastResults.CAST_RESULT_NONE)
+    end
+
+    -- Time formatting tests
+    assertEq("FormatTimeMS under a second", Strings.FormatTimeMS(37), "37 ms")
+    assertEq("FormatTimeMS over a second", Strings.FormatTimeMS(3012), "3012ms")
 
     -- Pull list set compile tests
     do

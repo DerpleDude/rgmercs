@@ -528,12 +528,12 @@ return {
             {
                 name = "Emergency Rage Cancel",
                 type = "CustomFunc",
+                cond = function(self)
+                    return mq.TLO.Me.PctHPs() < 10 and mq.TLO.Me.Buff("Untamed Rage")() ~= nil
+                end,
                 custom_func = function(self)
-                    if mq.TLO.Me.PctHPs() < 10 and mq.TLO.Me.Buff("Untamed Rage")() then
-                        Core.DoCmd("/removebuff \"Untamed Rage\"")
-                        return true
-                    end
-                    return false
+                    Core.DoCmd("/removebuff \"Untamed Rage\"")
+                    return true
                 end,
             },
             {

@@ -2237,11 +2237,11 @@ function Ui.RenderRotationTable(name, rotationTable, resolvedActionMap, rotation
                 ImGui.TableNextColumn()
 
                 Ui.RenderText("C: %s RC: %s E: %s PF: %s T: %s",
-                    Strings.FormatTimeMS((entry.lastCondTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastRotationCondTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastExecTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastFollowTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastTotalTimeSpent or 0) * 1000))
+                    Strings.FormatTimeMS(entry.lastCondTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastRotationCondTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastExecTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastFollowTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastTotalTimeSpent or 0))
             end
 
             if not isResolved then ImGui.PopStyleVar() end

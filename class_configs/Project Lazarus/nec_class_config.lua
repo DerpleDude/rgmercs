@@ -504,6 +504,7 @@ local _ClassConfig = {
             {
                 name = "Death's Effigy",
                 type = "AA",
+                mustWait = true,
                 cond = function(self, aaName, target)
                     if not Config:GetSetting('AggroFeign') then return false end
                     return Casting.OkayToCombatEscape()

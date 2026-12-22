@@ -17,6 +17,7 @@ local Targeting    = require("utils.targeting")
 local Casting      = { _version = '2.1', _name = "Casting", _author = 'Derple, Algar', }
 Casting.__index    = Casting
 Casting.Memorizing = false
+Casting.CastSent   = false
 
 -- cached for UI display
 Casting.UseGem     = mq.TLO.Me.NumGems()
@@ -956,26 +957,27 @@ function Casting.ReagentCheck(spell)
     return true
 end
 
+--- Records whether we are burning and announces a change to the group/raid.
+---@param burning boolean True if we are burning.
+function Casting.SetBurnState(burning)
+    if burning == Globals.LastBurnCheck then return end
+    Globals.LastBurnCheck = burning
+
+    local burnTarget = Targeting.GetAutoTarget()
+    Logger.log_info("BurnCheck: Burn state changed to %s.", tostring(burning))
+    Comms.HandleAnnounce(Comms.FormatChatEvent("Burn", burnTarget() and burnTarget.CleanName() or "None", burning and "Starting" or "Completed"),
+        Config:GetSetting('BurnAnnounceGroup'), Config:GetSetting('BurnAnnounce'), Config:GetSetting('AnnounceToRaidIfInRaid'))
+end
+
 --- Evaluates three burn triggers: autoBurn (BurnAuto enabled and XT hater count exceeds BurnMobCount, or the auto-target is a named mob with BurnNamed enabled), alwaysBurn (BurnAuto and BurnAlways both set), and forcedBurn (ForceBurnTargetID matches the current target). Caches the result in Globals.LastBurnCheck and announces state changes to the group/raid.
 --- @return boolean True if the burn condition is met, false otherwise.
 function Casting.BurnCheck()
-    local burnTarget = Targeting.GetAutoTarget()
-    local burnTargetName = burnTarget and (burnTarget() and burnTarget.CleanName() or "None") or "None"
     local autoBurn = Config:GetSetting('BurnAuto') and
         (Targeting.HasXTHaters(Config:GetSetting('BurnMobCount')) or (Globals.AutoTargetIsNamed and Config:GetSetting('BurnNamed') and Targeting.GetAutoTargetPctHPs() <= Config:GetSetting('NamedMinHPPct')))
     local alwaysBurn = (Config:GetSetting('BurnAlways') and Config:GetSetting('BurnAuto'))
     local forcedBurn = Targeting.ForceBurnTargetID > 0 and Targeting.ForceBurnTargetID == mq.TLO.Target.ID()
 
-    local previousBurnState = Globals.LastBurnCheck
-
-    Globals.LastBurnCheck = autoBurn or alwaysBurn or forcedBurn
-
-    if Globals.LastBurnCheck ~= previousBurnState then
-        Logger.log_info("BurnCheck: Burn state changed to %s.", tostring(Globals.LastBurnCheck))
-        Comms.HandleAnnounce(Comms.FormatChatEvent("Burn", burnTargetName, Globals.LastBurnCheck and "Starting" or "Completed"), Config:GetSetting('BurnAnnounceGroup'),
-            Config:GetSetting('BurnAnnounce'),
-            Config:GetSetting('AnnounceToRaidIfInRaid'))
-    end
+    Casting.SetBurnState(autoBurn or alwaysBurn or forcedBurn)
     return Globals.LastBurnCheck
 end
 
@@ -2163,6 +2165,7 @@ function Casting.UseSong(songName, targetId, bAllowMem, retryCount)
     local songCastTime = songSpell.MyCastTime() or 0
     local readyCheck = function() return me.SpellReady(songName)() end
 
+    Casting.CastSent = true
     repeat
         Casting.SetLastCastResult(Globals.Constants.CastResults.CAST_RESULT_NONE)
         Core.DoCmd("/cast \"=%s\"", songName)
@@ -2415,6 +2418,7 @@ function Casting.RunCastLoop(opts)
     local floor = math.max(300, 3 * (mq.TLO.EverQuest.Ping() or 0))
     local delay = castTime < floor and floor or castTime
 
+    Casting.CastSent = true
     repeat
         Logger.log_verbose("\ayRunCastLoop(): Attempting to cast: %s", actionName)
         -- Active discs hold for discs to become active; other instants only hold until they go on cooldown.

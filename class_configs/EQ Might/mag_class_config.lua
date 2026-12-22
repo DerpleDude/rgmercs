@@ -805,27 +805,25 @@ local _ClassConfig = {
             {
                 name = "FireOrbItem",
                 type = "CustomFunc",
+                cond = function(self)
+                    local orbSpell = self.ResolvedActionMap['FireOrbSummon']
+                    return orbSpell and mq.TLO.FindItemCount(orbSpell.RankName.Base(1)() or "None")() == 1
+                end,
                 custom_func = function(self)
-                    if not self.ResolvedActionMap['FireOrbSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['FireOrbSummon'].RankName.Base(1)() or "None"
-                    if mq.TLO.FindItemCount(baseItem)() == 1 then
-                        local invItem = mq.TLO.FindItem(baseItem)
-                        return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
-                    end
-                    return false
+                    local invItem = mq.TLO.FindItem(self.ResolvedActionMap['FireOrbSummon'].RankName.Base(1)())
+                    return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
                 end,
             },
             {
                 name = "IceOrbItem",
                 type = "CustomFunc",
+                cond = function(self)
+                    local orbSpell = self.ResolvedActionMap['IceOrbSummon']
+                    return orbSpell and mq.TLO.FindItemCount(orbSpell.RankName.Base(1)() or "None")() == 1
+                end,
                 custom_func = function(self)
-                    if not self.ResolvedActionMap['IceOrbSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['IceOrbSummon'].RankName.Base(1)() or "None"
-                    if mq.TLO.FindItemCount(baseItem)() == 1 then
-                        local invItem = mq.TLO.FindItem(baseItem)
-                        return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
-                    end
-                    return false
+                    local invItem = mq.TLO.FindItem(self.ResolvedActionMap['IceOrbSummon'].RankName.Base(1)())
+                    return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
                 end,
             },
             {

@@ -1161,7 +1161,7 @@ function Module:RenderRotationWithToggle(r, rotationTable, showRotationType)
     if Config:GetSetting('ShowDebugTiming') then
         -- Draw Timing Data
         ImGui.SetCursorPos(ImGui.GetWindowWidth() - timingOffset, cursorScreenPos.y)
-        Ui.RenderText(r.lastTimeSpent and ("<" .. Strings.FormatTimeMS(r.lastTimeSpent * 1000) .. ">") or "")
+        Ui.RenderText(r.lastTimeSpent and ("<" .. Strings.FormatTimeMS(r.lastTimeSpent) .. ">") or "")
     end
     -- Now set the rendering cursor back to where we were after the Header / Tables were rendered
     ImGui.SetCursorPos(cursorScreenPosAfterRender)
@@ -3019,6 +3019,11 @@ function Module:GiveTime()
         if Globals.PauseMain or Globals.StopCast then
             break
         end
+        -- If a fight started or ended during a cast, let the next pass start over with the right state
+        if Casting.CastSent then
+            if Combat.GetCombatState() ~= combat_state then break end
+            Casting.CastSent = false
+        end
         Logger.log_verbose("\ay:::TEST ROTATION::: => \at%s", r.name)
         self.TempSettings.CurrentRotationStateType = 1
         self.TempSettings.CurrentRotationStateId = idx
@@ -3050,12 +3055,12 @@ function Module:GiveTime()
                         r.lastCondCheck = true
                         Logger.log_verbose("\aw:::RUN ROTATION::: \am%s", r.name)
                         self.CurrentRotation = { name = r.name, state = r.state or 0, }
-                        local newState = Rotation.Run(self, self:GetRotationTable(r.name), targetTable,
+                        local newState, _, fightChanged = Rotation.Run(self, self:GetRotationTable(r.name), targetTable,
                             self.ResolvedActionMap, r.steps or 0, r.state or 0, self.CombatState == "Downtime" and not r.blockMem, r.doFullRotation or false, r.cond,
                             self:GetRotationEntryToggles(r.name))
 
                         if r.state then r.state = newState end
-                        self.TempSettings.RotationTimers[r.name] = Globals.GetTimeSeconds()
+                        if not fightChanged then self.TempSettings.RotationTimers[r.name] = Globals.GetTimeSeconds() end
                     else
                         r.lastCondCheck = false
                     end

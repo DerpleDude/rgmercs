@@ -120,6 +120,7 @@ end
 function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMem)
     local ret = false
     local isGroup = nil
+    local ready = false
 
     if entry.type == nil then return false end -- bad data.
 
@@ -137,7 +138,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
         local itemName = resolvedActionMap[entry.name]
         if not itemName then itemName = entry.name end
 
-        if Casting.ItemReady(itemName) then
+        ready = Casting.ItemReady(itemName)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseItem(itemName, entry.no_target == true and nil or targetId, nil, nil, not entry.mustWait)
         end
@@ -150,7 +152,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not itemName or itemName:len() == 0 then return false end
 
-        if Casting.ItemReady(itemName) then
+        ready = Casting.ItemReady(itemName)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseItem(itemName, entry.no_target == true and nil or targetId, nil, nil, not entry.mustWait)
         end
@@ -162,7 +165,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not spell or not spell() then return false end
 
-        if Casting.SpellReady(spell, bAllowMem) then
+        ready = Casting.SpellReady(spell, bAllowMem)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseSpell(spell.RankName(), targetId, bAllowMem, entry.allowDead, entry.retries)
         end
@@ -174,7 +178,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not songSpell or not songSpell() then return false end
 
-        if Casting.SongReady(songSpell, bAllowMem) then
+        ready = Casting.SongReady(songSpell, bAllowMem)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret = Casting.UseSong(songSpell.RankName(), targetId, bAllowMem, entry.retries)
         end
@@ -186,7 +191,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not discSpell then return false end
 
-        if Casting.DiscReady(discSpell) then
+        ready = Casting.DiscReady(discSpell)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseDisc(discSpell, targetId, not entry.mustWait)
         end
@@ -198,7 +204,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
         local aaName = resolvedActionMap[entry.name]
         if not aaName then aaName = entry.name end
 
-        if Casting.AAReady(aaName) then
+        ready = Casting.AAReady(aaName)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseAA(aaName, targetId, entry.allowDead, entry.retries, not entry.mustWait)
         end
@@ -206,7 +213,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
     end
 
     if entry.type:lower() == "ability" then
-        if Casting.AbilityReady(entry.name, mq.TLO.Spawn(targetId)) then
+        ready = Casting.AbilityReady(entry.name, mq.TLO.Spawn(targetId))
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret = Casting.UseAbility(entry.name, targetId)
         end
@@ -214,15 +222,18 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
     end
 
     if entry.type:lower() == "customfunc" then
-        if entry.custom_func then
+        ready = entry.custom_func ~= nil
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
+            Casting.CastSent = true
             ret = Core.SafeCallFunc(string.format("Custom Func Entry: %s", entry.name), entry.custom_func, caller, targetId)
         end
         Logger.log_verbose("(Custom Function) Calling %s", entry.name, ret and "\agSuccess" or "\arFailed!")
     end
 
-    if entry.post_activate then
+    if ready and entry.post_activate then
         Logger.log_verbose("Running post-activate for %s.", entry.name)
+        Casting.CastSent = true
         entry.post_activate(caller, Rotation.GetEntryConditionArg(resolvedActionMap, entry), ret)
     end
 
@@ -307,14 +318,18 @@ end
 ---@param start_step number Rotation index to begin from this call.
 ---@param bAllowMem boolean If true, allows spell gem memorization.
 ---@param bDoFullRotation boolean? If true, always restart from step 1.
----@param fnRotationCond function? Re-checked each step; rotation stops on false.
+---@param fnRotationCond function? Rotation condition; rotation stops on false.
 ---@param entryToggles table Map of entry name → bool (false = skip).
 ---@return number nextStep The index to resume from on the next call.
 ---@return boolean anySuccess True if at least one entry executed successfully.
+---@return boolean fightChanged True if a fight starting or ending cut the rotation short.
 function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, steps, start_step, bAllowMem, bDoFullRotation, fnRotationCond, entryToggles)
     local stepsThisTime = 0
     local lastStepIdx   = 0
     local anySuccess    = false
+    local fightChanged  = false
+    local startState    = Combat.GetCachedCombatState()
+    Casting.CastSent    = false
 
     -- This is useful when class config wants to re-check every rotation condition every run
     -- For example, if gem1 meets all condition criteria, it WILL cast repeatedly on every cast
@@ -330,15 +345,21 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                     break
                 end
 
-                if fnRotationCond then
+                if fnRotationCond and (Casting.CastSent or startState ~= "Combat" or #targetTable > 1) then
                     local start = string.format("%.03f", Globals.GetTimeMS())
+                    local condPass = Core.SafeCallFunc("\tRotation Condition Loop Re-Check", fnRotationCond, caller, startState)
+                    -- The saved combat state can't change mid-rotation, so look for a fight that started or ended during a cast
+                    fightChanged = Casting.CastSent and Combat.GetCombatState() ~= startState
+                    local stop = string.format("%.03f", Globals.GetTimeMS())
+                    entry.lastRotationCondTimeSpent = stop - start
 
-                    if not Core.SafeCallFunc("\tRotation Condition Loop Re-Check", fnRotationCond, caller, Combat.GetCachedCombatState()) then
+                    if not condPass or fightChanged then
                         Logger.log_verbose("\arStopping Rotation Due to condition check failure!")
                         break
                     end
-                    local stop = string.format("%.03f", Globals.GetTimeMS())
-                    entry.lastRotationCondTimeSpent = stop - start
+                    Casting.CastSent = false
+                else
+                    entry.lastRotationCondTimeSpent = 0
                 end
 
                 if Config:GetSetting('ChaseOn') then
@@ -400,6 +421,9 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
 
                 entry.lastRun = { pass = entryPass, active = entryActive, }
 
+                local tStop = string.format("%.03f", Globals.GetTimeMS())
+                entry.lastTotalTimeSpent = tStop - tStart
+
                 if entryHadSuccess then
                     anySuccess = true
                     stepsThisTime = stepsThisTime + 1
@@ -414,9 +438,6 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                 else
                     Logger.log_verbose("\aoFailed Condition RunRotation(start(%d), step(%d), cur(%d))", start_step, steps, idx)
                 end
-
-                local tStop = string.format("%.03f", Globals.GetTimeMS())
-                entry.lastTotalTimeSpent = tStop - tStart
             end
         end
     end
@@ -430,7 +451,7 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
     Logger.log_verbose("Ended RunRotation(step(%d), start_step(%d), next(%d))", steps, (start_step or -1),
         lastStepIdx)
 
-    return lastStepIdx, anySuccess
+    return lastStepIdx, anySuccess, fightChanged
 end
 
 --- Reorders entryList in place to match a saved order of entry names, keying by name+occurrence so duplicate names stay distinct.
@@ -812,6 +833,7 @@ end
 function Rotation.RunPreActivate(caller, resolvedActionMap, entry)
     if entry.pre_activate then
         Logger.log_verbose("Running pre-activate for %s.", entry.name)
+        Casting.CastSent = true
         entry.pre_activate(caller, Rotation.GetEntryConditionArg(resolvedActionMap, entry))
     end
 end

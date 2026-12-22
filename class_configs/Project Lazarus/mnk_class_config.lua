@@ -217,6 +217,7 @@ local _ClassConfig = {
             {
                 name = "Imitate Death",
                 type = "AA",
+                mustWait = true,
                 load_cond = function(self) return Config:GetSetting('AggroFeign') end,
                 cond = function(self, aaName, target)
                     return Casting.OkayToCombatEscape()

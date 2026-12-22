@@ -325,7 +325,7 @@ If a `cond` already exists, AND your new check onto its existing return.
 
 **Don't gate on whether the action itself is usable.** Before firing an entry, RGMercs already checks that it's ready and that you actually have it (cooldown, gem/memorization, ownership) — so conditions like "do I have this AA?" or "is this spell ready?" are redundant. Gate only on *situational* logic (HP, mode, target type, settings). Checking a *different* ability is fine, e.g. "use this spell only if I don't have the AA version": `not Casting.CanUseAA("...")`.
 
-**Tip — gate once, not many times.** A whole rotation can carry its own condition (in the config's `RotationOrder`), checked once per pass instead of per entry. If several entries share the same gate (say, tank discs that only matter while tanking), grouping them under one rotation with that condition is cheaper and cleaner than repeating the check on every entry. For one-off gates, a per-entry `cond` is fine.
+**Tip — gate once, not many times.** A whole rotation can carry its own condition (in the config's `RotationOrder`). Single-target combat rotations check it once per pass, and again after a cast, instead of per entry. If several entries share the same gate (say, tank discs that only matter while tanking), grouping them under one rotation with that condition is cheaper and cleaner than repeating the check on every entry. For one-off gates, a per-entry `cond` is fine.
 
 ### Make an ability optional (add a setting toggle)
 
