@@ -1,4 +1,5 @@
 ---@diagnostic disable: duplicate-set-field, need-check-nil
+local Set       = require("mq.set")
 local Casting   = require("utils.casting")
 local Combat    = require("utils.combat")
 local Config    = require("utils.config")
@@ -364,6 +365,65 @@ function UnitTests.RunAll()
         assertEq("IsTempPet: Doppelganger", Targeting.IsTempPet(petSpawn("Doppelganger")), true)
         assertEq("IsTempPet: normal mob", Targeting.IsTempPet(petSpawn("Gnoll")), false)
         assertEq("IsTempPet: nil surname", Targeting.IsTempPet(petSpawn(nil)), false)
+    end
+
+    -- IsAEHater / IsAEDamageTarget / IsFightingUs / IsNeutralToAE tests
+    do
+        local function aeSpawn(id, spawnType, slotType, aggressive)
+            local s = mockSpawn(id, "Mob", 80, false)
+            s._type = spawnType
+            s.TargetType = function() return slotType end
+            s.Aggressive = function() return aggressive end
+            s.DistanceZ = function() return 0 end
+            return s
+        end
+
+        assertEq("IsAEDamageTarget: auto hater npc", Combat.IsAEDamageTarget(aeSpawn(50, "NPC", "Auto Hater", false)), true)
+        assertEq("IsAEDamageTarget: hostile in a specific npc slot", Combat.IsAEDamageTarget(aeSpawn(50, "NPC", "Specific NPC", true)), true)
+        assertEq("IsAEDamageTarget: campfire hater", Combat.IsAEDamageTarget(aeSpawn(50, "Campfire", "Auto Hater", true)), true)
+        assertEq("IsAEDamageTarget: npc pet hater", Combat.IsAEDamageTarget(aeSpawn(50, "Pet", "Auto Hater", true)), true)
+        assertEq("IsAEDamageTarget: neutral in a specific npc slot", Combat.IsAEDamageTarget(aeSpawn(50, "NPC", "Specific NPC", false)), false)
+        assertEq("IsAEDamageTarget: empty slot", Combat.IsAEDamageTarget(aeSpawn(0, "NPC", "Auto Hater", false)), false)
+
+        for _, spawnType in ipairs({ "Corpse", "PC", "Mercenary", "Untargetable", }) do
+            assertEq(string.format("IsAEHater: %s in an auto hater slot", spawnType), Targeting.IsAEHater(aeSpawn(50, spawnType, "Auto Hater", true)), false)
+        end
+
+        local pcPet = aeSpawn(50, "Pet", "Auto Hater", true)
+        pcPet.Master = { Type = function() return "PC" end, }
+        assertEq("IsAEHater: pc pet in an auto hater slot", Targeting.IsAEHater(pcPet), false)
+
+        local swarmPet = aeSpawn(51, "NPC", "Auto Hater", true)
+        swarmPet.Surname = function() return "Derple's Pet" end
+        assertEq("IsAEHater: swarm pet in an auto hater slot", Targeting.IsAEHater(swarmPet), false)
+
+        Globals.ForceTargetID = 52
+        assertEq("IsAEDamageTarget: forced target that isn't hostile", Combat.IsAEDamageTarget(aeSpawn(52, "NPC", "Specific NPC", false)), false)
+        Globals.ForceTargetID = 0
+
+        local ranged = aeSpawn(50, "NPC", "Auto Hater", true)
+        ranged._dist = 80
+        assertEq("IsAEDamageTarget: at max range", Combat.IsAEDamageTarget(ranged), true)
+        ranged._dist = 81
+        assertEq("IsAEDamageTarget: past max range", Combat.IsAEDamageTarget(ranged), false)
+        ranged._dist = 60
+        ranged.DistanceZ = function() return 51 end
+        assertEq("IsAEDamageTarget: too far above", Combat.IsAEDamageTarget(ranged), false)
+
+        local assistMob = aeSpawn(54, "NPC", "Group Assist Target", true)
+        assertEq("IsFightingUs: assist slot mob we have aggro on", Targeting.IsFightingUs(assistMob), true)
+        assistMob.PctAggro = function() return 0 end
+        assertEq("IsFightingUs: assist slot mob fighting somebody else", Targeting.IsFightingUs(assistMob), false)
+        assistMob.TargetType = function() return "Auto Hater" end
+        assertEq("IsFightingUs: auto hater with no aggro reading", Targeting.IsFightingUs(assistMob), true)
+
+        local fightingIDs = Set.new({ 50, })
+        assertEq("IsNeutralToAE: known hater", Combat.IsNeutralToAE(aeSpawn(50, "NPC", "", true), fightingIDs), false)
+        assertEq("IsNeutralToAE: neutral npc", Combat.IsNeutralToAE(aeSpawn(53, "NPC", "", false), fightingIDs), true)
+        assertEq("IsNeutralToAE: swarm pet", Combat.IsNeutralToAE(swarmPet, fightingIDs), false)
+        local dying = aeSpawn(55, "NPC", "", false)
+        dying._pctHp = 0
+        assertEq("IsNeutralToAE: dying mob", Combat.IsNeutralToAE(dying, fightingIDs), false)
     end
 
     -- CheckForAggroTargetID tests

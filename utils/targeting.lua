@@ -372,6 +372,26 @@ function Targeting.IsXTHater(xtarg)
     return not (spawnType == "pc" or spawnType == "mercenary" or xtarg.Master.Type() == "PC")
 end
 
+--- Returns true if the XTarget entry is a hostile mob that AE damage and AE taunts should count.
+---@param xtarg xtarget The XTarget entry to test.
+---@return boolean True if the entry counts, false for neutrals, untargetable mobs, PCs, mercenaries and player pets.
+function Targeting.IsAEHater(xtarg)
+    if (xtarg.ID() or 0) == 0 or xtarg.Dead() then return false end
+
+    local spawnType = (xtarg.Type() or "Corpse"):lower()
+    if spawnType == "corpse" or spawnType == "pc" or spawnType == "mercenary" or spawnType == "untargetable" then return false end
+    if (xtarg.TargetType() or ""):lower() ~= "auto hater" and not xtarg.Aggressive() then return false end
+
+    return xtarg.Master.Type() ~= "PC" and not Targeting.IsTempPet(xtarg)
+end
+
+--- Returns true if the mob on XTarget is fighting us, false if it is only there because an assist or puller has it targeted.
+---@param xtarg xtarget The XTarget entry to test.
+---@return boolean
+function Targeting.IsFightingUs(xtarg)
+    return (xtarg.PctAggro() or 0) > 0 or (xtarg.TargetType() or ""):lower() == "auto hater"
+end
+
 --- Returns the highest aggro percentage the player has across the current
 --- target and all aggressive or force-targeted XTarget entries.
 ---@return number Highest aggro percentage 0–100.
@@ -1110,7 +1130,7 @@ function Targeting.IsTempPet(spawn)
     if not isTempPet then
         -- swarm/proc pets carry no Master, so the owner only shows in the name
         local owner = (spawn.CleanName() or ""):match("^(.-).s pet$")
-        isTempPet = owner ~= nil and owner ~= "" and mq.TLO.Spawn(string.format("pc =%s", owner))() ~= nil
+        isTempPet = owner ~= nil and owner ~= "" and spawn.Master.Type() ~= "NPC" and mq.TLO.Spawn(string.format("pc =%s", owner))() ~= nil
     end
     return isTempPet
 end
