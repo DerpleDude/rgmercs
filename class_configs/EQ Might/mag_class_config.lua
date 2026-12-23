@@ -573,7 +573,8 @@ local _ClassConfig = {
         ---@param scope string "personal" or "group".
         ---@return boolean|nil False if nothing was on the cursor.
         HandleItemSummon = function(self, itemSource, scope)
-            mq.delay("2s", function() return mq.TLO.Cursor() ~= nil and mq.TLO.Cursor.ID() == mq.TLO.Spell(itemSource).RankName.Base(1)() end)
+            local summonedId = (type(itemSource) == "string" and Casting.GetAASpell(itemSource) or Casting.GetRankSpell(itemSource)).Base(1)()
+            mq.delay("2s", function() return mq.TLO.Cursor() ~= nil and mq.TLO.Cursor.ID() == summonedId end)
 
             if not mq.TLO.Cursor() then
                 Logger.log_debug("No valid item found on cursor, item handling aborted.")
@@ -686,7 +687,7 @@ local _ClassConfig = {
                 name = "PetIceFlame",
                 type = "Spell",
                 active_cond = function(self, spell)
-                    return mq.TLO.Me.PetBuff(spell.RankName.Name())() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
+                    return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
                 end,
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell)
@@ -696,7 +697,7 @@ local _ClassConfig = {
                 name = "PetHaste",
                 type = "Spell",
                 active_cond = function(self, spell)
-                    return mq.TLO.Me.PetBuff(spell.RankName.Name())() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
+                    return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
                 end,
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell, nil, true)
@@ -805,27 +806,25 @@ local _ClassConfig = {
             {
                 name = "FireOrbItem",
                 type = "CustomFunc",
+                cond = function(self)
+                    local orbSpell = self.ResolvedActionMap['FireOrbSummon']
+                    return orbSpell and mq.TLO.FindItemCount(Casting.GetRankSpell(orbSpell).Base(1)() or "None")() == 1
+                end,
                 custom_func = function(self)
-                    if not self.ResolvedActionMap['FireOrbSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['FireOrbSummon'].RankName.Base(1)() or "None"
-                    if mq.TLO.FindItemCount(baseItem)() == 1 then
-                        local invItem = mq.TLO.FindItem(baseItem)
-                        return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
-                    end
-                    return false
+                    local invItem = mq.TLO.FindItem(Casting.GetRankSpell(self.ResolvedActionMap['FireOrbSummon']).Base(1)())
+                    return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
                 end,
             },
             {
                 name = "IceOrbItem",
                 type = "CustomFunc",
+                cond = function(self)
+                    local orbSpell = self.ResolvedActionMap['IceOrbSummon']
+                    return orbSpell and mq.TLO.FindItemCount(Casting.GetRankSpell(orbSpell).Base(1)() or "None")() == 1
+                end,
                 custom_func = function(self)
-                    if not self.ResolvedActionMap['IceOrbSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['IceOrbSummon'].RankName.Base(1)() or "None"
-                    if mq.TLO.FindItemCount(baseItem)() == 1 then
-                        local invItem = mq.TLO.FindItem(baseItem)
-                        return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
-                    end
-                    return false
+                    local invItem = mq.TLO.FindItem(Casting.GetRankSpell(self.ResolvedActionMap['IceOrbSummon']).Base(1)())
+                    return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
                 end,
             },
             {
@@ -1011,7 +1010,7 @@ local _ClassConfig = {
                 name = "FireOrbSummon",
                 type = "Spell",
                 cond = function(self, spell)
-                    return mq.TLO.FindItemCount(spell.RankName.Base(1)() or "")() == 0
+                    return mq.TLO.FindItemCount(Casting.GetRankSpell(spell).Base(1)() or "")() == 0
                 end,
                 post_activate = function(self, spell, success)
                     if success then
@@ -1023,7 +1022,7 @@ local _ClassConfig = {
                 name = "IceOrbSummon",
                 type = "Spell",
                 cond = function(self, spell)
-                    return mq.TLO.FindItemCount(spell.RankName.Base(1)() or "")() == 0
+                    return mq.TLO.FindItemCount(Casting.GetRankSpell(spell).Base(1)() or "")() == 0
                 end,
                 post_activate = function(self, spell, success)
                     if success then
@@ -1053,7 +1052,7 @@ local _ClassConfig = {
                 load_cond = function() return Core.GetResolvedActionMapItem('ModRod') end,
                 cond = function(self, aaName, target)
                     if not Targeting.TargetIsACaster(target) then return false end
-                    local modRodItem = mq.TLO.Spell(aaName).RankName.Base(1)()
+                    local modRodItem = Casting.GetAASpell(aaName).Base(1)()
                     return modRodItem and DanNet.query(target.CleanName(), string.format("FindItemCount[%d]", modRodItem), 1000) == "0" and
                         (mq.TLO.Cursor.ID() or 0) == 0
                 end,
@@ -1069,7 +1068,7 @@ local _ClassConfig = {
                 load_cond = function() return not Core.GetResolvedActionMapItem('ModRod') end,
                 cond = function(self, spell, target)
                     if not Targeting.TargetIsACaster(target) then return false end
-                    local modRodItem = spell.RankName.Base(1)()
+                    local modRodItem = Casting.GetRankSpell(spell).Base(1)()
                     return modRodItem and DanNet.query(target.CleanName(), string.format("FindItemCount[%d]", modRodItem), 1000) == "0" and
                         (mq.TLO.Cursor.ID() or 0) == 0
                 end,

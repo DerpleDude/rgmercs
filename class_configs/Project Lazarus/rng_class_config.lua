@@ -368,9 +368,8 @@ return {
         --- Keeps our defensive AAs and weapon shield disc from overlapping.
         ---@return boolean True if a defense is up.
         AnyDefenseUp = function(self)
-            local weaponShield = Core.GetResolvedActionMapItem('WeaponShield')
             return Casting.IHaveBuff(Casting.GetAASpell("Outrider's Evasion").ID()) or Casting.IHaveBuff(Casting.GetAASpell("Armor of Experience").ID()) or
-                (weaponShield and mq.TLO.Me.ActiveDisc.Name() == weaponShield.RankName()) or false
+                Casting.DiscActive(Core.GetResolvedActionMapItem('WeaponShield'))
         end,
         --- Keeps us at bow range with line of sight on the auto target, by stick or by reacting to range messages.
         ---@param reason string? "cantsee", "toofar" or "tooclose".

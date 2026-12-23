@@ -1240,17 +1240,17 @@ return {
                 type = "Spell",
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return (spell.Level() or 0) > (mq.TLO.Me.AltAbility("Etherealist's Unity").Spell.Trigger(1).Level() or 0) and Casting.SelfBuffCheck(spell)
+                    return (spell.Level() or 0) > (Casting.GetAASpell("Etherealist's Unity").Trigger(1).Level() or 0) and Casting.SelfBuffCheck(spell)
                 end,
             },
             {
                 name = "Etherealist's Unity",
                 type = "AA",
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(1).ID()) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(1).ID()) end,
                 cond = function(self, aaName)
                     local selfHPBuff = Modules:ExecModule("Class", "GetResolvedActionMapItem", "SelfHPBuff")
                     local selfHPBuffLevel = selfHPBuff and selfHPBuff() and selfHPBuff.Level() or 0
-                    return (mq.TLO.Me.AltAbility("Etherealist's Unity").Spell.Trigger(1).Level() or 0) >= selfHPBuffLevel and Casting.SelfBuffAACheck(aaName)
+                    return (Casting.GetAASpell("Etherealist's Unity").Trigger(1).Level() or 0) >= selfHPBuffLevel and Casting.SelfBuffAACheck(aaName)
                 end,
             },
             {
@@ -1272,17 +1272,17 @@ return {
                 type = "Spell",
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return (spell.Level() or 0) > (mq.TLO.Me.AltAbility("Improved Familiar").Spell.Level() or 0) and Casting.SelfBuffCheck(spell)
+                    return (spell.Level() or 0) > (Casting.GetAASpell("Improved Familiar").Level() or 0) and Casting.SelfBuffCheck(spell)
                 end,
             },
             {
                 name = "Improved Familiar",
                 type = "AA",
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.ID()) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).ID()) end,
                 cond = function(self, aaName)
                     local familiarBuff = Modules:ExecModule("Class", "GetResolvedActionMapItem", "FamiliarBuff")
                     local familiarBuffLevel = familiarBuff and familiarBuff() and familiarBuff.Level() or 0
-                    return (mq.TLO.Me.AltAbility(aaName).Spell.Level() or 0) >= familiarBuffLevel and Casting.SelfBuffAACheck(aaName)
+                    return (Casting.GetAASpell(aaName).Level() or 0) >= familiarBuffLevel and Casting.SelfBuffAACheck(aaName)
                 end,
             },
             {

@@ -17,6 +17,7 @@ local Targeting    = require("utils.targeting")
 local Casting      = { _version = '2.1', _name = "Casting", _author = 'Derple, Algar', }
 Casting.__index    = Casting
 Casting.Memorizing = false
+Casting.CastSent   = false
 
 -- cached for UI display
 Casting.UseGem     = mq.TLO.Me.NumGems()
@@ -197,7 +198,7 @@ end
 ---@return boolean True if the AA buff should be cast on self.
 function Casting.SelfBuffAACheck(aaName, skipBlockCheck, skipTriggerCheck)
     if not Casting.CanUseAA(aaName) then return false end
-    return Casting.LocalBuffCheck(mq.TLO.Me.AltAbility(aaName).Spell.ID(), skipBlockCheck, skipTriggerCheck)
+    return Casting.LocalBuffCheck(Casting.GetAASpell(aaName).ID(), skipBlockCheck, skipTriggerCheck)
 end
 
 --- Gets the clicky spell via GetClickySpell, then delegates to
@@ -295,7 +296,7 @@ end
 ---@return boolean True if the AA buff should be cast on the pet.
 function Casting.PetBuffAACheck(aaName, skipBlockCheck, skipTriggerCheck)
     if not Casting.CanUseAA(aaName) then return false end
-    return Casting.LocalPetBuffCheck(mq.TLO.Me.AltAbility(aaName).Spell.ID(), skipBlockCheck, skipTriggerCheck)
+    return Casting.LocalPetBuffCheck(Casting.GetAASpell(aaName).ID(), skipBlockCheck, skipTriggerCheck)
 end
 
 --- Gets the clicky spell via GetClickySpell, then delegates to
@@ -335,7 +336,7 @@ function Casting.ResolveBuffCheck(spellId, target, skipBlockCheck, skipTriggerCh
         local spellRange = Casting.GetSpellRange(spell)
         if Targeting.GetTargetDistance(target) > spellRange then
             Logger.log_verbose("ResolveBuffCheck: Aborting check because %s(Range:%d) is out of range(%d) for %s.", targetName, Targeting.GetTargetDistance(target), spellRange,
-                spell.RankName.Name())
+                spell.Name())
             return false
         end
 
@@ -471,7 +472,7 @@ end
 ---@return boolean True if the AA buff should be cast on the target.
 function Casting.GroupBuffAACheck(aaName, target, skipBlockCheck, skipTriggerCheck)
     if not Casting.CanUseAA(aaName) then return false end
-    local aaSpell = mq.TLO.Me.AltAbility(aaName).Spell
+    local aaSpell = Casting.GetAASpell(aaName)
     if not aaSpell or not aaSpell() then return false end
     if not Casting.LevelCheckPass(aaSpell, target) then return false end
     return Casting.ResolveBuffCheck(aaSpell.ID(), target, skipBlockCheck, skipTriggerCheck)
@@ -956,26 +957,27 @@ function Casting.ReagentCheck(spell)
     return true
 end
 
+--- Records whether we are burning and announces a change to the group/raid.
+---@param burning boolean True if we are burning.
+function Casting.SetBurnState(burning)
+    if burning == Globals.LastBurnCheck then return end
+    Globals.LastBurnCheck = burning
+
+    local burnTarget = Targeting.GetAutoTarget()
+    Logger.log_info("BurnCheck: Burn state changed to %s.", tostring(burning))
+    Comms.HandleAnnounce(Comms.FormatChatEvent("Burn", burnTarget() and burnTarget.CleanName() or "None", burning and "Starting" or "Completed"),
+        Config:GetSetting('BurnAnnounceGroup'), Config:GetSetting('BurnAnnounce'), Config:GetSetting('AnnounceToRaidIfInRaid'))
+end
+
 --- Evaluates three burn triggers: autoBurn (BurnAuto enabled and XT hater count exceeds BurnMobCount, or the auto-target is a named mob with BurnNamed enabled), alwaysBurn (BurnAuto and BurnAlways both set), and forcedBurn (ForceBurnTargetID matches the current target). Caches the result in Globals.LastBurnCheck and announces state changes to the group/raid.
 --- @return boolean True if the burn condition is met, false otherwise.
 function Casting.BurnCheck()
-    local burnTarget = Targeting.GetAutoTarget()
-    local burnTargetName = burnTarget and (burnTarget() and burnTarget.CleanName() or "None") or "None"
     local autoBurn = Config:GetSetting('BurnAuto') and
         (Targeting.HasXTHaters(Config:GetSetting('BurnMobCount')) or (Globals.AutoTargetIsNamed and Config:GetSetting('BurnNamed') and Targeting.GetAutoTargetPctHPs() <= Config:GetSetting('NamedMinHPPct')))
     local alwaysBurn = (Config:GetSetting('BurnAlways') and Config:GetSetting('BurnAuto'))
     local forcedBurn = Targeting.ForceBurnTargetID > 0 and Targeting.ForceBurnTargetID == mq.TLO.Target.ID()
 
-    local previousBurnState = Globals.LastBurnCheck
-
-    Globals.LastBurnCheck = autoBurn or alwaysBurn or forcedBurn
-
-    if Globals.LastBurnCheck ~= previousBurnState then
-        Logger.log_info("BurnCheck: Burn state changed to %s.", tostring(Globals.LastBurnCheck))
-        Comms.HandleAnnounce(Comms.FormatChatEvent("Burn", burnTargetName, Globals.LastBurnCheck and "Starting" or "Completed"), Config:GetSetting('BurnAnnounceGroup'),
-            Config:GetSetting('BurnAnnounce'),
-            Config:GetSetting('AnnounceToRaidIfInRaid'))
-    end
+    Casting.SetBurnState(autoBurn or alwaysBurn or forcedBurn)
     return Globals.LastBurnCheck
 end
 
@@ -1462,7 +1464,32 @@ end
 function Casting.SpellLoaded(spell)
     if not spell or not spell() then return false end
 
-    return mq.TLO.Me.Gem(spell.RankName.Name())() ~= nil
+    return mq.TLO.Me.Gem(Casting.GetRankName(spell))() ~= nil
+end
+
+--- Returns the rank of a spell, song or disc that we have.
+---@param spell MQSpell The spell, song or disc to look up.
+---@return MQSpell The rank we have, or the spell itself if we don't have it.
+function Casting.GetRankSpell(spell)
+    local spellGroup = spell.SpellGroup() or 0
+    -- Ranks share a spell group, so without one there are none to find
+    if spellGroup == 0 then return spell end
+    -- Discs aren't in the spellbook
+    if not spell.IsSkill() then
+        local rankSpell = mq.TLO.Me.Spell(spell.Name())
+        -- Make sure we have the correct spell, not one sharing the name
+        if rankSpell() and rankSpell.SpellGroup() == spellGroup then return rankSpell end
+        -- We don't have it, unless its name points to a different spell
+        if mq.TLO.Spell(spell.Name()).ID() == spell.ID() then return spell end
+    end
+    return mq.TLO.Spell(spell.RankName.ID())
+end
+
+--- Returns the name of the rank of a spell, song or disc that we have.
+---@param spell MQSpell The spell, song or disc to look up.
+---@return string The rank's name, or the spell's own name if we don't have it.
+function Casting.GetRankName(spell)
+    return Casting.GetRankSpell(spell).Name()
 end
 
 --- Checks if the spell is ready to cast (not in refresh, no gem timer).
@@ -1470,7 +1497,7 @@ end
 ---@return boolean True if the spell's gem timer has cleared.
 function Casting.CastReady(spell)
     if not spell or not spell() then return false end
-    return mq.TLO.Me.SpellReady(spell.RankName.Name())()
+    return mq.TLO.Me.SpellReady(Casting.GetRankName(spell))()
 end
 
 --- Returns whether RGMercs may manage the given spell gem slot; false when the user has disabled it.
@@ -1569,9 +1596,7 @@ function Casting.AARank(aaName)
     return Casting.CanUseAA(aaName) and mq.TLO.Me.AltAbility(aaName).Rank() or 0
 end
 
---- Returns the MQSpell for an AA's activated effect without going
---- through CanUseAA. Use when spell data is needed without the
---- ownership/level/rank gate.
+--- Returns the spell an AA casts at the rank we own.
 ---@param aaName string The AA name to look up.
 ---@return MQSpell The MQSpell object for the AA's activated spell effect.
 function Casting.GetAASpell(aaName)
@@ -1594,13 +1619,21 @@ function Casting.NoDiscActive()
     return not mq.TLO.Me.ActiveDisc.ID()
 end
 
+--- Checks whether a disc is the one we have running, at any rank.
+---@param discSpell MQSpell? The disc to check for.
+---@return boolean True if it is our active disc.
+function Casting.DiscActive(discSpell)
+    local activeName = mq.TLO.Me.ActiveDisc.BaseName()
+    return activeName ~= nil and discSpell ~= nil and discSpell.BaseName() == activeName
+end
+
 --- Resolves the action map entry to a disc via GetResolvedActionMapItem
 --- and returns true if it is unavailable or CombatAbilityReady is false.
 ---@param actionMapName string The action map entry name to resolve.
 ---@return boolean True if the disc is on cooldown or unavailable.
 function Casting.DiscOnCoolDown(actionMapName)
     local disc = Core.GetResolvedActionMapItem(actionMapName)
-    return not (disc and mq.TLO.Me.CombatAbilityReady(disc.RankName())())
+    return not (disc and mq.TLO.Me.CombatAbilityReady(Casting.GetRankName(disc))())
 end
 
 --- Resolves the action map entry to a disc and returns true if its trigger buff is on us.
@@ -1695,7 +1728,7 @@ function Casting.DetAACheck(aaName, target)
     if not Casting.CanUseAA(aaName) then return false end
     if not target then target = Targeting.GetAutoTarget() or mq.TLO.Target end
 
-    return Casting.TargetBuffCheck(mq.TLO.Me.AltAbility(aaName).Spell.ID(), target)
+    return Casting.TargetBuffCheck(Casting.GetAASpell(aaName).ID(), target)
 end
 
 --- Gets the clicky spell via GetClickySpell, then delegates to
@@ -1749,7 +1782,7 @@ end
 function Casting.SpellReady(spell, skipGemTimer)
     if not spell or not spell() then return false end
 
-    local rankSpell = spell.RankName
+    local rankSpell = Casting.GetRankSpell(spell)
     local ready = mq.TLO.Me.SpellReady(rankSpell.Name())()
     local bookCheck = (mq.TLO.Me.Book(rankSpell.Name())() or 0) > 0
     local silenced = mq.TLO.Me.Silenced() ~= nil
@@ -1769,7 +1802,7 @@ end
 function Casting.SongReady(songSpell, skipGemTimer)
     if not songSpell or not songSpell() then return false end
 
-    local rankSong = songSpell.RankName
+    local rankSong = Casting.GetRankSpell(songSpell)
     local ready = mq.TLO.Me.SpellReady(rankSong.Name())()
     local bookCheck = mq.TLO.Me.Book(rankSong.Name())() ~= nil
     local silenced = mq.TLO.Me.Silenced() ~= nil
@@ -1786,7 +1819,7 @@ end
 ---@param spell MQSpell
 ---@return boolean
 function Casting.GemReady(spell)
-    return (mq.TLO.Me.GemTimer(spell.RankName() or "")() or -1) == 0
+    return (mq.TLO.Me.GemTimer(Casting.GetRankName(spell) or "")() or -1) == 0
 end
 
 --- A bard may fire an instant action while a song's cast window is open.
@@ -1809,7 +1842,7 @@ end
 function Casting.DiscReady(discSpell)
     if not discSpell or not discSpell() then return false end
 
-    local rankDisc = discSpell.RankName
+    local rankDisc = Casting.GetRankSpell(discSpell)
     local ready = mq.TLO.Me.CombatAbilityReady(rankDisc.Name())()
 
     Logger.log_verbose("DiscReady for %s(%d): Ready(%s)", rankDisc.Name(), rankDisc.ID(), Strings.BoolToColorString(ready))
@@ -1827,7 +1860,7 @@ function Casting.AAReady(aaName)
     if not me.AltAbility(aaName)() then return false end
 
     local ready = me.AltAbilityReady(aaName)()
-    local aaSpell = me.AltAbility(aaName).Spell
+    local aaSpell = Casting.GetAASpell(aaName)
 
     Logger.log_verbose("AAReady for AA %s (aaSpell: %s, %d): Ready(%s).", aaName, (aaSpell.Name() or "None"), (aaSpell.ID() or 0), Strings.BoolToColorString(ready))
 
@@ -1910,7 +1943,7 @@ end
 
 --- Type-dispatched cast shared by the entry-list engines (mez/charm/rez/cure) and the queued-ability processor; returns the underlying cast's success.
 --- @param entryType string One of "aa"|"item"|"song"|"disc"|"ability"|"spell"; anything unrecognized is treated as a spell.
---- @param name string The resolved name to cast (an AA/item name, or a spell/song RankName); unused for disc, which casts opts.spell.
+--- @param name string The resolved name to cast (an AA/item name, or the name of the spell/song rank we have); unused for disc, which casts opts.spell.
 --- @param targetId? number The target spawn ID.
 --- @param opts? table Optional flags: { allowMem = boolean, allowDead = boolean, spell = MQSpell (the disc's spell object) }.
 --- @return boolean success
@@ -1947,7 +1980,7 @@ function Casting.UseSpell(spellName, targetId, bAllowMem, bAllowDead, retryCount
             spellName)
         return false
     end
-    -- Check we actually have the spell -- Me.Book always needs to use RankName
+    -- Check we actually have the spell -- Me.Book needs the name of the rank we have
     if not me.Book(spellName)() then
         Logger.log_error("\ayUseSpell(): \arCasting Failed: Somehow I tried to cast a spell I didn't know: %s", spellName)
         return false
@@ -2088,7 +2121,7 @@ function Casting.UseSong(songName, targetId, bAllowMem, retryCount)
         return false
     end
 
-    -- Check we actually have the song -- Me.Book always needs to use RankName
+    -- Check we actually have the song -- Me.Book needs the name of the rank we have
     if not me.Book(songName)() then
         Logger.log_error("\ayUseSong(): \arSinging Failed: tried to sing a song I didn't know: %s", songName)
         return false
@@ -2163,6 +2196,7 @@ function Casting.UseSong(songName, targetId, bAllowMem, retryCount)
     local songCastTime = songSpell.MyCastTime() or 0
     local readyCheck = function() return me.SpellReady(songName)() end
 
+    Casting.CastSent = true
     repeat
         Casting.SetLastCastResult(Globals.Constants.CastResults.CAST_RESULT_NONE)
         Core.DoCmd("/cast \"=%s\"", songName)
@@ -2282,7 +2316,7 @@ function Casting.UseDisc(discSpell, targetId, fireAndForget)
 
     if not discSpell or not discSpell() then return false end
 
-    local rankDisc = discSpell.RankName
+    local rankDisc = Casting.GetRankSpell(discSpell)
     local discName = rankDisc.Name()
     local castTime = rankDisc.MyCastTime() or 0
     local selfTargeted = Casting.IsSelfSpell(rankDisc.TargetType())
@@ -2415,6 +2449,7 @@ function Casting.RunCastLoop(opts)
     local floor = math.max(300, 3 * (mq.TLO.EverQuest.Ping() or 0))
     local delay = castTime < floor and floor or castTime
 
+    Casting.CastSent = true
     repeat
         Logger.log_verbose("\ayRunCastLoop(): Attempting to cast: %s", actionName)
         -- Active discs hold for discs to become active; other instants only hold until they go on cooldown.
@@ -3060,9 +3095,14 @@ end
 function Casting.GetUseableSpellId(spell)
     if not (spell and spell()) then return 0 end
 
+    -- Discs have no spellbook rank to check
+    if spell.IsSkill() then return spell.ID() end
+
     -- first check if *we* have the spell
-    local mySpell = spell.RankName
-    local spellId = mq.TLO.Me.Book(mySpell.Name())() and mySpell.ID() or 0
+    local mySpell = Casting.GetRankSpell(spell)
+    local bookSlot = mq.TLO.Me.Book(mySpell.Name())()
+    -- If this exact spell isn't in the book, we may have another one with the same name
+    local spellId = mq.TLO.Me.Spell(mySpell.ID()).ID() or (bookSlot and mq.TLO.Me.Book(bookSlot).ID()) or 0
 
     if spellId > 0 then
         local rankCap = mq.TLO.Me.SpellRankCap()
@@ -3112,7 +3152,7 @@ end
 
 function Casting.SlowSpellCheck(spell, target)
     if not spell or not spell() then return false end
-    return (spell.RankName.SlowPct() or 0) > Targeting.GetTargetSlowedPct() and not Casting.SlowImmuneTarget(target)
+    return (Casting.GetRankSpell(spell).SlowPct() or 0) > Targeting.GetTargetSlowedPct() and not Casting.SlowImmuneTarget(target)
 end
 
 return Casting

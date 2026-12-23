@@ -122,20 +122,20 @@ function Module:BuildPorterInfo()
         for i = 1, Globals.Constants.SpellBookSlots do
             local spell = mq.TLO.Me.Book(i)
             if spell.Category() == "Transport" then
-                Logger.log_debug("\ayFound Transport Spell: <\ay%-15s\ay> => \at'%s'\ay \ao(%d) \ay[\am%s\ay]", spell.Subcategory(), spell.RankName(), spell.ID(),
+                Logger.log_debug("\ayFound Transport Spell: <\ay%-15s\ay> => \at'%s'\ay \ao(%d) \ay[\am%s\ay]", spell.Subcategory(), spell.Name(), spell.ID(),
                     spell.TargetType())
                 local subCat = spell.Subcategory()
                 tabsTable[subCat] = tabsTable[subCat] or {}
                 local heading = math.floor(((((512 - spell.Base(4)()) % 512) / 32) + 1))
                 table.insert(tabsTable[subCat],
                     {
-                        Name = spell.RankName(),
+                        Name = spell.Name(),
                         Type = spell.TargetType(),
                         Level = spell.Level(),
                         TeleportText = string.format("Teleports %s to %d, %d, %d in %s facing %s", spell.TargetType(), spell.Base(1)() or 0, spell.Base(2)() or 0,
                             spell.Base(3)() or 0, spell.Extra(), Globals.Constants.Headings[heading] or "Unknown"),
 
-                        SearchFields = string.format("%s,%s,%s,%s", spell.RankName(), spell.TargetType(), subCat, spell.Extra()):lower(),
+                        SearchFields = string.format("%s,%s,%s,%s", spell.Name(), spell.TargetType(), subCat, spell.Extra()):lower(),
                     })
             end
         end

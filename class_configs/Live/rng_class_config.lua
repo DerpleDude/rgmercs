@@ -828,7 +828,7 @@ local _ClassConfig = {
 
             if openerAbility() and mq.TLO.Me.PctMana() >= Config:GetSetting('ManaToNuke') and Casting.SpellReady(openerAbility) then
                 Core.DoCmd("/squelch /face fast")
-                Casting.UseSpell(openerAbility.RankName.Name(), target.ID(), false)
+                Casting.UseSpell(Casting.GetRankName(openerAbility), target.ID(), false)
                 Logger.log_debug("\agPreEngage(): Using Opener ability = %s", openerAbility or "None")
             else
                 Logger.log_debug("\arPreEngage(): NOT using Opener ability = %s, Mana = %d, ManaToNuke = %d, Spell Ready = %s", openerAbility or "None",
@@ -838,9 +838,8 @@ local _ClassConfig = {
         --- Keeps our defensive AAs and weapon shield disc from overlapping.
         ---@return boolean True if a defense is up.
         AnyDefenseUp = function(self)
-            local weaponShield = Core.GetResolvedActionMapItem('WeaponShield')
             return Casting.IHaveBuff(Casting.GetAASpell("Outrider's Evasion").ID()) or Casting.IHaveBuff(Casting.GetAASpell("Armor of Experience").ID()) or
-                (weaponShield and mq.TLO.Me.ActiveDisc.Name() == weaponShield.RankName()) or false
+                Casting.DiscActive(Core.GetResolvedActionMapItem('WeaponShield'))
         end,
     },
     ['HealRotationOrder'] = {
@@ -992,7 +991,7 @@ local _ClassConfig = {
                 name = "Wildstalker's Unity (Beza)",
                 type = "AA",
                 load_cond = function(self) return self.Helpers.ProcBuffChoice(self) == 'MeleeProcBuff' end,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(1).ID() or 0) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(1).ID() or 0) end,
                 cond = function(self, aaName)
                     return Casting.SelfBuffAACheck(aaName)
                 end,
@@ -1001,7 +1000,7 @@ local _ClassConfig = {
                 name = "Wildstalker's Unity (Azia)",
                 type = "AA",
                 load_cond = function(self) return self.Helpers.ProcBuffChoice(self) == 'HateProcBuff' end,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(1).ID() or 0) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(1).ID() or 0) end,
                 cond = function(self, aaName)
                     return Casting.SelfBuffAACheck(aaName)
                 end,
@@ -1646,27 +1645,27 @@ local _ClassConfig = {
         {
             id = 'Opener',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('Opener').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('Opener').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Opener')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Opener')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 if not Config:GetSetting('DoOpener') then return false end
                 local resolvedSpell = Core.GetResolvedActionMapItem('Opener')
                 if not resolvedSpell then return false end
                 if not Casting.ReagentCheck(resolvedSpell) then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'SnareSpell',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('SnareSpell').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('SnareSpell').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SnareSpell')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SnareSpell')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SnareSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {

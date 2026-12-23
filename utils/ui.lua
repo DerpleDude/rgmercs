@@ -410,6 +410,7 @@ end
 
 --- Renders a floating AA overlay window aligned to the in-game AA window.
 function Ui.RenderAAOverlay()
+    local Casting = require("utils.casting")
     if not Config:GetSetting('EnableAAOverlay') then return end
 
     local aaWnd = mq.TLO.Window("AAwindow")
@@ -488,7 +489,7 @@ function Ui.RenderAAOverlay()
                                 local highlightColor = Globals.Constants.Colors.LightBlue
 
                                 Ui.RenderHyperText(
-                                    entry.AA.Spell.RankName.Name() or entry.Name,
+                                    entry.AA.Spell.Name() or entry.Name,
                                     color,
                                     highlightColor, function()
                                         aaSelection.Select(entry.TableIndex)
@@ -551,7 +552,7 @@ function Ui.RenderAAOverlay()
                                         local aaName = aaList(i)()
                                         local cost = aaList(i, 3)()
                                         local costNum = tonumber(cost) or 999
-                                        local aa = mq.TLO.Me.AltAbility(aaName).Spell() and mq.TLO.Me.AltAbility(aaName) or mq.TLO.AltAbility(aaName)
+                                        local aa = Casting.GetAASpell(aaName)() and mq.TLO.Me.AltAbility(aaName) or mq.TLO.AltAbility(aaName)
 
                                         if Core.AAUsedInRotation(aaName) then
                                             table.insert(Ui.TempSettings.SortedAAOverlay, { Name = aaName, TableIndex = i, Cost = cost, CostNum = costNum, AA = aa, })
@@ -1366,7 +1367,7 @@ function Ui.RenderMercsStatus(showPopout)
                             Ui.MultilineTooltipWithColors(
                                 {
                                     { text = "Name: ",                                          color = Colors.White,     padAfter = 4, },
-                                    { text = buff.RankName.Name(),                              color = Colors.LightBlue, sameLine = true, },
+                                    { text = buff.Name(),                                       color = Colors.LightBlue, sameLine = true, },
                                     { text = "Description: ",                                   color = Colors.White,     padAfter = 4, },
                                     { text = buff.Description() or "No description available.", color = Colors.LightBlue, },
                                 })
@@ -1916,7 +1917,7 @@ function Ui.DrawInspectableSpellIcon(spell, iconSize, doBlink, borderCol)
     ImGui.InvisibleButton(spell.Name() or "?", ImVec2(iconSize, iconSize),
         bit32.bor(ImGuiButtonFlags.MouseButtonLeft))
     if ImGui.IsItemHovered() and ImGui.IsMouseReleased(ImGuiMouseButton.Left) then
-        spell.RankName.Inspect()
+        spell.Inspect()
     end
     ImGui.PopID()
 end
@@ -1924,6 +1925,7 @@ end
 --- Renders the spell loadout table (gem, icon, var name, level, rank name).
 ---@param loadoutTable table Map of gem slot → { spell, selectedSpellData } entries.
 function Ui.RenderLoadoutTable(loadoutTable)
+    local Casting = require("utils.casting")
     if ImGui.BeginTable("Spells", 5, bit32.bor(ImGuiTableFlags.Resizable, ImGuiTableFlags.Borders)) then
         ImGui.TableSetupColumn('Icon', (ImGuiTableColumnFlags.WidthFixed), 20.0)
         ImGui.TableSetupColumn('Gem', (ImGuiTableColumnFlags.WidthFixed), 20.0)
@@ -1933,8 +1935,9 @@ function Ui.RenderLoadoutTable(loadoutTable)
         ImGui.TableHeadersRow()
 
         for gem, loadoutData in pairs(loadoutTable) do
+            local rankSpell = loadoutData.missing and loadoutData.spell or Casting.GetRankSpell(loadoutData.spell)
             ImGui.TableNextColumn()
-            Ui.DrawInspectableSpellIcon(loadoutData.spell)
+            Ui.DrawInspectableSpellIcon(rankSpell)
             ImGui.TableNextColumn()
             Ui.RenderText(tostring(gem))
             ImGui.TableNextColumn()
@@ -1942,9 +1945,9 @@ function Ui.RenderLoadoutTable(loadoutTable)
             ImGui.TableNextColumn()
             Ui.RenderText(tostring(loadoutData.spell.Level()))
             ImGui.TableNextColumn()
-            local _, clicked = ImGui.Selectable(loadoutData.spell.RankName())
+            local _, clicked = ImGui.Selectable(rankSpell.Name())
             if clicked then
-                loadoutData.spell.RankName.Inspect()
+                rankSpell.Inspect()
             end
         end
 
@@ -2002,6 +2005,7 @@ end
 ---@return boolean reordered True if an entry was reordered this frame.
 ---@return boolean resetRequested True if the user reset this list to default order this frame.
 function Ui.RenderRotationTable(name, rotationTable, resolvedActionMap, rotationState, entryToggles, hideRotationCols, reorderable)
+    local Casting = require("utils.casting")
     local entryTogglesChanged = false
     local showDebugTiming = Config:GetSetting('ShowDebugTiming')
     local pendingSwap = nil
@@ -2161,7 +2165,7 @@ function Ui.RenderRotationTable(name, rotationTable, resolvedActionMap, rotation
                 if isResolved then
                     ImGui.PushStyleColor(ImGuiCol.Text, Globals.Constants.Colors.Purple)
                     ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Globals.Constants.Colors.NearBlack)
-                    local rankSpell = mappedAction.RankName
+                    local rankSpell = Modules:ExecModule("Class", "GetOwnedRankSpell", mappedAction)
                     local _, clicked = ImGui.Selectable(rankSpell())
                     if clicked then
                         rankSpell.Inspect()
@@ -2179,7 +2183,7 @@ function Ui.RenderRotationTable(name, rotationTable, resolvedActionMap, rotation
                     ImGui.PushStyleColor(ImGuiCol.Text, Globals.Constants.Colors.LightBlue)
                     ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Globals.Constants.Colors.NearBlack)
                     local _, clicked = ImGui.Selectable(aaName)
-                    local aaSpell = mq.TLO.Me.AltAbility(aaName).Spell
+                    local aaSpell = Casting.GetAASpell(aaName)
                     if aaSpell() and clicked then
                         aaSpell.Inspect()
                     end
@@ -2237,11 +2241,11 @@ function Ui.RenderRotationTable(name, rotationTable, resolvedActionMap, rotation
                 ImGui.TableNextColumn()
 
                 Ui.RenderText("C: %s RC: %s E: %s PF: %s T: %s",
-                    Strings.FormatTimeMS((entry.lastCondTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastRotationCondTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastExecTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastFollowTimeSpent or 0) * 1000),
-                    Strings.FormatTimeMS((entry.lastTotalTimeSpent or 0) * 1000))
+                    Strings.FormatTimeMS(entry.lastCondTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastRotationCondTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastExecTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastFollowTimeSpent or 0),
+                    Strings.FormatTimeMS(entry.lastTotalTimeSpent or 0))
             end
 
             if not isResolved then ImGui.PopStyleVar() end

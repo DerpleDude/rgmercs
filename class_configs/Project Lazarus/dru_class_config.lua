@@ -975,7 +975,7 @@ local _ClassConfig = {
             {
                 name = "PetHaste",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {

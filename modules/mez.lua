@@ -453,7 +453,7 @@ function Module:MezDelivery(spell)
     if targetType == "beam" or targetType == "directional ae" then return "directional" end
     if targetType:find("pb ae") or targetType:find("caster pb") then return "pbae" end
     if targetType:find("ae") then return "targeted" end
-    Logger.log_warn("\arMez: unmapped TargetType '%s' for %s - treating as single-target.", spell.TargetType() or "?", spell.RankName() or "?")
+    Logger.log_warn("\arMez: unmapped TargetType '%s' for %s - treating as single-target.", spell.TargetType() or "?", Casting.GetRankName(spell) or "?")
     return "single"
 end
 
@@ -486,7 +486,7 @@ end
 function Module:EntryCast(entry, spell, mezId, useAE)
     local entryType = (entry.type or ""):lower()
     local resolvedName = Core.GetResolvedActionMapItem(entry.name) or entry.name
-    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or spell.RankName()
+    local name = (entryType == "spell" or entryType == "song") and Casting.GetRankName(spell) or resolvedName
     Casting.UseEntry(entryType, name, mezId, { allowDead = useAE, spell = spell, })
 end
 
@@ -594,7 +594,7 @@ function Module:AnnounceMez(useAE, mezId, entry, spell)
     elseif entryType == "item" then
         ability = "Item: " .. entry.name
     else
-        ability = spell.RankName()
+        ability = Casting.GetRankName(spell)
     end
     Comms.HandleAnnounce(Comms.FormatChatEvent("Mez", targetLabel, ability), Config:GetSetting('MezAnnounceGroup'),
         Config:GetSetting('MezAnnounce'), Config:GetSetting('AnnounceToRaidIfInRaid'))
@@ -718,7 +718,7 @@ function Module:AEMezCheck()
     if not aeMezSpell or not aeMezSpell() then return end
 
     if not aeMezSpell.AERange() or aeMezSpell.AERange() == 0 then
-        Logger.log_warn("\arWarning AE Mez Spell: %s has no AERange!", aeMezSpell.RankName())
+        Logger.log_warn("\arWarning AE Mez Spell: %s has no AERange!", Casting.GetRankName(aeMezSpell))
     end
 
     -- target the main assist's mob; the AE lands here
@@ -1028,9 +1028,7 @@ function Module:DoMez()
     if mezSpell and mezSpell() and tableSize >= 1 then
         self:ProcessMezList()
     else
-        Logger.log_verbose("DoMez() : Skipping Mez list processing: Spell(%s) Ready(%s) TableSize(%d)", mezSpell and mezSpell() or "None",
-            mezSpell and mezSpell() and Strings.BoolToColorString(mq.TLO.Me.SpellReady(mezSpell.RankName() or "")()) or "NoSpell",
-            tableSize)
+        Logger.log_verbose("DoMez() : Skipping Mez list processing: Spell(%s) TableSize(%d)", mezSpell and mezSpell() or "None", tableSize)
     end
 
     -- refresh after the mezzing work so the panel reflects this tick's tracker, not the pre-work snapshot

@@ -907,7 +907,7 @@ local _ClassConfig = {
                 name = "ColdSlow",
                 type = "Spell",
                 cond = function(self, spell, target)
-                    return Casting.DetSpellCheck(spell) and (spell.RankName.SlowPct() or 0) > (Targeting.GetTargetSlowedPct()) and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
         },
@@ -1132,7 +1132,7 @@ local _ClassConfig = {
             {
                 name = "PetHaste",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {

@@ -752,8 +752,7 @@ return {
             if mq.TLO.Me.ActiveDisc.Name() == "Counterattack Discipline" or mq.TLO.Me.PctHPs() < Config:GetSetting('EmergencyStart') then return false end
             local burnDisc = { "Frenzied", "Twisted", "Executioner", "EdgeDisc", }
             for _, buffName in ipairs(burnDisc) do
-                local resolvedDisc = self:GetResolvedActionMapItem(buffName)
-                if resolvedDisc and resolvedDisc.RankName() == mq.TLO.Me.ActiveDisc.Name() then return false end
+                if Casting.DiscActive(self:GetResolvedActionMapItem(buffName)) then return false end
             end
             return true
         end,

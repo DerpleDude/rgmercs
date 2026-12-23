@@ -203,7 +203,7 @@ function TargetUI:RenderTooltipForBuff(buff, targetId, showBuffName, showBuffDes
                 (buff.Duration.TotalSeconds() or 0) / (buff.Spell.Duration.TotalSeconds() or 1.0) or
                 1.0
             table.insert(toolTip,
-                { text = string.format("%s (", buff.RankName() or "Unknown"), color = Colors.White, })
+                { text = string.format("%s (", buff.Name() or "Unknown"), color = Colors.White, })
             table.insert(toolTip,
                 {
                     text = buff.Duration.TimeHMS(),

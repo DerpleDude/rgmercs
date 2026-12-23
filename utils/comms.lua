@@ -277,7 +277,7 @@ function Comms.SendHeartbeat(forceSend)
         LooseCharmID       = RGMercs and RGMercs.Globals("MyLooseCharmID")() or 0,
         CastingGroupDispel = RGMercs and RGMercs.Globals("CastingGroupDispel")() or false,
         TargetIsNamed      = RGMercs and RGMercs.Globals("AutoTargetIsNamed")() or nil,
-        Casting            = mq.TLO.Me.Casting.ID() ~= 0 and mq.TLO.Me.Casting.RankName() or "None",
+        Casting            = mq.TLO.Me.Casting.ID() ~= 0 and mq.TLO.Me.Casting.Name() or "None",
         Burning            = RGMercs and RGMercs.Globals("LastBurnCheck")() or false,
         IsTanking          = RGMercs and RGMercs.IsTanking(),
         PetID              = mq.TLO.Me.Pet.ID() or 0,

@@ -1476,7 +1476,7 @@ function Module:CheckMoveAbilities(force)
             elseif entryType == "item" then
                 Core.DoCmd('/useitem "%s"', abilityName)
             else
-                Core.DoCmd('/cast "=%s"', resolved.RankName())
+                Core.DoCmd('/cast "=%s"', Casting.GetRankName(resolved))
             end
         end
     end
@@ -2646,7 +2646,7 @@ function Module:RenderMoveAbilities()
                 ImGui.PushStyleColor(ImGuiCol.Text, Globals.Constants.Colors.LightBlue)
                 ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Globals.Constants.Colors.NearBlack)
                 local _, clicked = ImGui.Selectable(aaName)
-                local aaSpell = mq.TLO.Me.AltAbility(aaName).Spell
+                local aaSpell = Casting.GetAASpell(aaName)
                 if aaSpell() and clicked then
                     aaSpell.Inspect()
                 end
@@ -2680,7 +2680,7 @@ function Module:RenderMoveAbilities()
             if songSpell and songSpell() then
                 ImGui.PushStyleColor(ImGuiCol.Text, Globals.Constants.Colors.Purple)
                 ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Globals.Constants.Colors.NearBlack)
-                local rankSpell = songSpell.RankName
+                local rankSpell = Casting.GetRankSpell(songSpell)
                 local _, clicked = ImGui.Selectable(rankSpell() or "Unknown")
                 if clicked then
                     rankSpell.Inspect()

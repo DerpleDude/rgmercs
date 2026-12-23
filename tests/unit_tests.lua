@@ -1,7 +1,12 @@
 ---@diagnostic disable: duplicate-set-field, need-check-nil
+local Set       = require("mq.set")
+local Casting   = require("utils.casting")
 local Combat    = require("utils.combat")
+local Config    = require("utils.config")
+local Core      = require("utils.core")
 local Globals   = require("utils.globals")
 local Logger    = require("utils.logger")
+local Rotation  = require("utils.rotation")
 local Strings   = require("utils.strings")
 local Targeting = require("utils.targeting")
 
@@ -362,6 +367,65 @@ function UnitTests.RunAll()
         assertEq("IsTempPet: nil surname", Targeting.IsTempPet(petSpawn(nil)), false)
     end
 
+    -- IsAEHater / IsAEDamageTarget / IsFightingUs / IsNeutralToAE tests
+    do
+        local function aeSpawn(id, spawnType, slotType, aggressive)
+            local s = mockSpawn(id, "Mob", 80, false)
+            s._type = spawnType
+            s.TargetType = function() return slotType end
+            s.Aggressive = function() return aggressive end
+            s.DistanceZ = function() return 0 end
+            return s
+        end
+
+        assertEq("IsAEDamageTarget: auto hater npc", Combat.IsAEDamageTarget(aeSpawn(50, "NPC", "Auto Hater", false)), true)
+        assertEq("IsAEDamageTarget: hostile in a specific npc slot", Combat.IsAEDamageTarget(aeSpawn(50, "NPC", "Specific NPC", true)), true)
+        assertEq("IsAEDamageTarget: campfire hater", Combat.IsAEDamageTarget(aeSpawn(50, "Campfire", "Auto Hater", true)), true)
+        assertEq("IsAEDamageTarget: npc pet hater", Combat.IsAEDamageTarget(aeSpawn(50, "Pet", "Auto Hater", true)), true)
+        assertEq("IsAEDamageTarget: neutral in a specific npc slot", Combat.IsAEDamageTarget(aeSpawn(50, "NPC", "Specific NPC", false)), false)
+        assertEq("IsAEDamageTarget: empty slot", Combat.IsAEDamageTarget(aeSpawn(0, "NPC", "Auto Hater", false)), false)
+
+        for _, spawnType in ipairs({ "Corpse", "PC", "Mercenary", "Untargetable", }) do
+            assertEq(string.format("IsAEHater: %s in an auto hater slot", spawnType), Targeting.IsAEHater(aeSpawn(50, spawnType, "Auto Hater", true)), false)
+        end
+
+        local pcPet = aeSpawn(50, "Pet", "Auto Hater", true)
+        pcPet.Master = { Type = function() return "PC" end, }
+        assertEq("IsAEHater: pc pet in an auto hater slot", Targeting.IsAEHater(pcPet), false)
+
+        local swarmPet = aeSpawn(51, "NPC", "Auto Hater", true)
+        swarmPet.Surname = function() return "Derple's Pet" end
+        assertEq("IsAEHater: swarm pet in an auto hater slot", Targeting.IsAEHater(swarmPet), false)
+
+        Globals.ForceTargetID = 52
+        assertEq("IsAEDamageTarget: forced target that isn't hostile", Combat.IsAEDamageTarget(aeSpawn(52, "NPC", "Specific NPC", false)), false)
+        Globals.ForceTargetID = 0
+
+        local ranged = aeSpawn(50, "NPC", "Auto Hater", true)
+        ranged._dist = 80
+        assertEq("IsAEDamageTarget: at max range", Combat.IsAEDamageTarget(ranged), true)
+        ranged._dist = 81
+        assertEq("IsAEDamageTarget: past max range", Combat.IsAEDamageTarget(ranged), false)
+        ranged._dist = 60
+        ranged.DistanceZ = function() return 51 end
+        assertEq("IsAEDamageTarget: too far above", Combat.IsAEDamageTarget(ranged), false)
+
+        local assistMob = aeSpawn(54, "NPC", "Group Assist Target", true)
+        assertEq("IsFightingUs: assist slot mob we have aggro on", Targeting.IsFightingUs(assistMob), true)
+        assistMob.PctAggro = function() return 0 end
+        assertEq("IsFightingUs: assist slot mob fighting somebody else", Targeting.IsFightingUs(assistMob), false)
+        assistMob.TargetType = function() return "Auto Hater" end
+        assertEq("IsFightingUs: auto hater with no aggro reading", Targeting.IsFightingUs(assistMob), true)
+
+        local fightingIDs = Set.new({ 50, })
+        assertEq("IsNeutralToAE: known hater", Combat.IsNeutralToAE(aeSpawn(50, "NPC", "", true), fightingIDs), false)
+        assertEq("IsNeutralToAE: neutral npc", Combat.IsNeutralToAE(aeSpawn(53, "NPC", "", false), fightingIDs), true)
+        assertEq("IsNeutralToAE: swarm pet", Combat.IsNeutralToAE(swarmPet, fightingIDs), false)
+        local dying = aeSpawn(55, "NPC", "", false)
+        dying._pctHp = 0
+        assertEq("IsNeutralToAE: dying mob", Combat.IsNeutralToAE(dying, fightingIDs), false)
+    end
+
     -- CheckForAggroTargetID tests
     do
         Globals.AggroTargetID = 0
@@ -702,6 +766,179 @@ function UnitTests.RunAll()
         checkSentence("Intent FightTo none",
             Pull:BuildIntentSentence({ mode = "FightTo", fightToKind = "none", }), false, "Set a Fight To target first.")
     end
+
+    -- Rotation condition re-check tests
+    do
+        local origAbilityReady, origUseAbility, origWaitCastFinish = Casting.AbilityReady, Casting.UseAbility, Casting.WaitCastFinish
+        local origCastReady, origTestCondition, origExecEntry = Casting.CastReady, Rotation.TestConditionForEntry, Rotation.ExecEntry
+        local origDoCmd, origCombatState, origGetSetting, origGetTimeMS = Core.DoCmd, Combat.GetCombatState, Config.GetSetting, Globals.GetTimeMS
+        local origState, origPause, origStop = Globals.CurrentState, Globals.PauseMain, Globals.StopCast
+        local clock, liveState, sentAtCommand = 0, nil, nil
+        local caller = { SetCurrentRotationState = function() end, }
+        local nop = function() end
+
+        Globals.PauseMain = false
+        Globals.StopCast = false
+        Globals.GetTimeMS = function() return clock end
+        Config.GetSetting = function(self, setting, ...)
+            if setting == 'ChaseOn' then return false end
+            return origGetSetting(self, setting, ...)
+        end
+        Combat.GetCombatState = function() return liveState end
+        Casting.AbilityReady = function() return true end
+        Casting.UseAbility = function(name)
+            clock = clock + 500
+            if name == "Cast" then Casting.CastSent = true end
+            return name == "Success"
+        end
+
+        --- Runs a rotation of entries that each take 500 ms, with a rotation condition that takes 40 ms.
+        ---@param state string Saved combat state.
+        ---@param live string Live combat state.
+        ---@param entries table Array of rotation entries.
+        ---@param targets table Array of spawn IDs.
+        ---@param failAt number? Check number the rotation condition fails on.
+        ---@return number checks Times the rotation condition ran.
+        ---@return boolean fightChanged True if a fight starting or ending cut the rotation short.
+        local function runRotation(state, live, entries, targets, failAt)
+            local checks = 0
+            Globals.CurrentState = state
+            liveState = live
+            Casting.CastSent = true
+            local _, _, fightChanged = Rotation.Run(caller, entries, targets, {}, 1, 1, false, false, function(_, combatState)
+                checks = checks + 1
+                clock = clock + 40
+                return combatState == state and checks ~= failAt
+            end, {})
+            return checks, fightChanged
+        end
+
+        --- Builds one ability entry per name; "Cast" sends a cast and fails, "Success" succeeds.
+        ---@param ... string Ability names.
+        ---@return table entries The rotation entries.
+        local function abilities(...)
+            local entries = {}
+            for i, name in ipairs({ ..., }) do entries[i] = { name = name, type = "Ability", } end
+            return entries
+        end
+
+        local entries = abilities("Refused", "Refused", "Refused", "Refused")
+        assertEq("Rotation re-check: one target, nothing cast", runRotation("Combat", "Combat", entries, { 1, }), 0)
+        assertEq("Rotation re-check: skipped check reports no time", entries[4].lastRotationCondTimeSpent, 0)
+        assertEq("Rotation re-check: several targets check every entry after the first", runRotation("Combat", "Downtime", entries, { 1, 2, }), 3)
+        assertEq("Rotation re-check: downtime checks every entry after the first", runRotation("Downtime", "Combat", entries, { 1, }), 3)
+        assertEq("Rotation re-check: once after a cast", runRotation("Combat", "Combat", abilities("Cast", "Refused", "Refused"), { 1, }), 1)
+
+        entries = abilities("Refused", "Refused")
+        entries[1].pre_activate = nop
+        assertEq("Rotation re-check: checked after pre_activate", runRotation("Combat", "Combat", entries, { 1, }), 1)
+        entries = abilities("Refused", "Refused")
+        entries[1].post_activate = nop
+        assertEq("Rotation re-check: checked after post_activate", runRotation("Combat", "Combat", entries, { 1, }), 1)
+        local postRuns = 0
+        entries = abilities("Refused")
+        entries[1].post_activate = function() postRuns = postRuns + 1 end
+        runRotation("Combat", "Combat", entries, { 1, })
+        Casting.AbilityReady = function() return false end
+        runRotation("Combat", "Combat", entries, { 1, })
+        Casting.AbilityReady = function() return true end
+        assertEq("ExecEntry: post_activate only runs when the ability was ready", postRuns, 1)
+
+        entries = abilities("Refused", "Refused")
+        entries[1] = { name = "Custom", type = "CustomFunc", custom_func = nop, }
+        assertEq("Rotation re-check: checked after a custom function", runRotation("Combat", "Combat", entries, { 1, }), 1)
+
+        entries = abilities("Cast", "Cast", "Refused")
+        local _, fightChanged = runRotation("Combat", "Combat", entries, { 1, }, 2)
+        assertEq("Rotation re-check: stops when the condition fails", entries[3].lastRun, nil)
+        assertEq("Rotation re-check: a failed condition isn't a fight change", fightChanged, false)
+        assertEq("Rotation re-check: stopping check reports its time", entries[3].lastRotationCondTimeSpent, 40)
+
+        entries = abilities("Cast", "Refused")
+        _, fightChanged = runRotation("Combat", "Downtime", entries, { 1, })
+        assertEq("Rotation re-check: stops when the fight ended during a cast", entries[2].lastRun, nil)
+        assertEq("Rotation re-check: reports a fight change", fightChanged, true)
+
+        entries = abilities("Cast", "Refused")
+        runRotation("Downtime", "Combat", entries, { 1, })
+        assertEq("Rotation re-check: stops when a fight started during a cast", entries[2].lastRun, nil)
+
+        entries = abilities("Success")
+        runRotation("Combat", "Combat", entries, { 1, })
+        assertEq("Rotation timing: total is kept when a success ends the rotation", entries[1].lastTotalTimeSpent, 500)
+
+        --- Runs one entry on two targets and counts how many targets had their conditions tested.
+        ---@param entryType string Entry type.
+        ---@param ready boolean True if the spell is ready.
+        ---@param allowMem boolean True if the rotation can memorize spells.
+        ---@return number tested Targets whose conditions were tested.
+        ---@return table entry The entry that was run.
+        local function countTested(entryType, ready, allowMem)
+            local tested = 0
+            local entry = { name = "Test", type = entryType, lastRun = { pass = true, active = true, }, }
+            Casting.CastReady = function() return ready end
+            Rotation.TestConditionForEntry = function()
+                tested = tested + 1
+                return false, false
+            end
+            Rotation.Run(caller, { entry, }, { 1, 2, }, {}, 1, 1, allowMem, false, nil, {})
+            return tested, entry
+        end
+
+        for _, entryType in ipairs({ "Spell", "Song", }) do
+            local tested, entry = countTested(entryType, false, false)
+            assertEq(string.format("Rotation ready check: %s that isn't ready is skipped", entryType), tested, 0)
+            assertEq(string.format("Rotation ready check: skipped %s shows as failed", entryType), entry.lastRun.pass or entry.lastRun.active, false)
+            assertEq(string.format("Rotation ready check: ready %s is tested", entryType), (countTested(entryType, true, false)), 2)
+            assertEq(string.format("Rotation ready check: %s we can memorize is tested", entryType), (countTested(entryType, false, true)), 2)
+        end
+        assertEq("Rotation ready check: other types are always tested", (countTested("AA", false, false)), 2)
+
+        --- Runs one spell on two targets that both need it and counts how many targets had their conditions tested.
+        ---@param readyAfter boolean True if the spell is still ready after the first target.
+        ---@param allowMem boolean True if the rotation can memorize spells.
+        ---@return number tested Targets whose conditions were tested.
+        local function countAfterCast(readyAfter, allowMem)
+            local tested, ready = 0, true
+            Casting.CastReady = function() return ready end
+            Rotation.TestConditionForEntry = function()
+                tested = tested + 1
+                return true, false
+            end
+            Rotation.ExecEntry = function()
+                ready = readyAfter
+                return true, false
+            end
+            Rotation.Run(caller, { { name = "Test", type = "Spell", }, }, { 1, 2, }, {}, 1, 1, allowMem, false, nil, {})
+            return tested
+        end
+
+        assertEq("Rotation ready check: a cast that uses up the spell ends the entry", countAfterCast(false, false), 1)
+        assertEq("Rotation ready check: a spell that's still ready goes to the next target", countAfterCast(true, false), 2)
+        assertEq("Rotation ready check: a spell we can memorize goes to the next target", countAfterCast(false, true), 2)
+        Casting.CastReady, Rotation.TestConditionForEntry, Rotation.ExecEntry = origCastReady, origTestCondition, origExecEntry
+
+        Casting.WaitCastFinish = nop
+        Core.DoCmd = function()
+            sentAtCommand = Casting.CastSent
+            Casting.SetLastCastResult(Globals.Constants.CastResults.CAST_SUCCESS)
+            Globals.StopCast = true
+        end
+        Casting.CastSent = false
+        Casting.RunCastLoop({ cmd = "", readyCheck = function() return true end, actionName = "Test", castTime = 0, fireAndForget = true, })
+        assertEq("CastSent: not set by a fire and forget instant", sentAtCommand, false)
+        Casting.RunCastLoop({ cmd = "", readyCheck = function() return true end, actionName = "Test", castTime = 1, retryCount = 0, })
+        assertEq("CastSent: set before a cast we wait on", sentAtCommand, true)
+
+        Casting.AbilityReady, Casting.UseAbility, Casting.WaitCastFinish = origAbilityReady, origUseAbility, origWaitCastFinish
+        Core.DoCmd, Combat.GetCombatState, Config.GetSetting, Globals.GetTimeMS = origDoCmd, origCombatState, origGetSetting, origGetTimeMS
+        Globals.CurrentState, Globals.PauseMain, Globals.StopCast = origState, origPause, origStop
+        Casting.SetLastCastResult(Globals.Constants.CastResults.CAST_RESULT_NONE)
+    end
+
+    -- Time formatting tests
+    assertEq("FormatTimeMS under a second", Strings.FormatTimeMS(37), "37 ms")
+    assertEq("FormatTimeMS over a second", Strings.FormatTimeMS(3012), "3012ms")
 
     -- Pull list set compile tests
     do

@@ -86,15 +86,13 @@ function Strings.GetTimeAsTable(time)
     return { Days = days, Hours = hours, Mins = minutes, Secs = seconds, }
 end
 
---- Formats a given time according to the specified format string.
+--- Formats a time in milliseconds according to the specified format string.
 ---
----@param time number The time value to format.
+---@param time number The time in milliseconds.
 ---@param formatString string? The format string to use for formatting the time.
 ---@return string The formatted time as a string.
 function Strings.FormatTimeMS(time, formatString)
-    -- Convert milliseconds to seconds6
-    local milliseconds = time % 1000
-    return string.format(formatString and formatString or "%-3dms", milliseconds)
+    return string.format(formatString and formatString or "%-3dms", time)
 end
 
 --- Converts a boolean value to its string representation.

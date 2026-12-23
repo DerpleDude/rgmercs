@@ -1104,7 +1104,7 @@ local _ClassConfig = {
                 load_cond = function(self) return Config:GetSetting('DoSTSlow') and (not Casting.CanUseAA("Turgur's Swarm") or Config:GetSetting('DoDiseaseSlow')) end,
                 type = "Spell",
                 cond = function(self, spell, target)
-                    return Casting.DetSpellCheck(spell) and (spell and spell.RankName.SlowPct() or 0) > Targeting.GetTargetSlowedPct() and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
         },
@@ -1587,7 +1587,7 @@ local _ClassConfig = {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SlowSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

@@ -328,8 +328,7 @@ return {
                     -- Allow this to overwrite the following discs
                     local burnDisc = { "Duelist", "ChanceDisc", "Kinesthetics", "Precision", "WeaponDisc", }
                     for _, discName in ipairs(burnDisc) do
-                        local resolvedDisc = Core.GetResolvedActionMapItem(discName)
-                        if resolvedDisc and resolvedDisc.RankName() == mq.TLO.Me.ActiveDisc.Name() then return true end
+                        if Casting.DiscActive(Core.GetResolvedActionMapItem(discName)) then return true end
                     end
                     return false
                 end,

@@ -377,7 +377,7 @@ local _ClassConfig = {
             if pick.Name() == self.TempSettings.LastUpkeepSong and pickRemaining >= (self.TempSettings.LastUpkeepRemaining or 0) - 1 then
                 return false
             end
-            if Casting.UseSong(pick.RankName(), me.ID(), false) then
+            if Casting.UseSong(Casting.GetRankName(pick), me.ID(), false) then
                 self.TempSettings.LastUpkeepSong = pick.Name()
                 self.TempSettings.LastUpkeepRemaining = pickRemaining
                 if pickEntry and pickEntry.post_activate then
@@ -593,9 +593,6 @@ local _ClassConfig = {
                 name = "SpellAbsorbSong",
                 type = "Song",
                 load_cond = function(self) return Config:GetSetting('UseSpellAbsorb') end,
-                cond = function(self, songSpell)
-                    return Casting.CastReady(songSpell)
-                end,
             },
             {
                 name = "SwarmpetSong",
@@ -953,7 +950,7 @@ local _ClassConfig = {
             type = "Song",
             load_cond = function(self) return Core.GetResolvedActionMapItem('RunBuff') and Config:GetSetting('UseRunBuff') > 1 and not Casting.CanUseAA("Selo's Sonata") end,
             cond = function(self, songSpell)
-                if not mq.TLO.Me.Gem(songSpell.RankName())() then return false end
+                if not Casting.SpellLoaded(songSpell) then return false end
                 if (mq.TLO.Me.Casting.ID() or 0) == songSpell.ID() then return false end
                 local buffName = songSpell.BaseName()
                 local spellBuff = songSpell.DurationWindow() == 1 and mq.TLO.Me.Song(buffName) or mq.TLO.Me.Buff(buffName)

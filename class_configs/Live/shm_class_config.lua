@@ -1165,7 +1165,6 @@ local _ClassConfig = {
                 type = "Spell",
                 cond = function(self, spell, target)
                     if (spell.TargetType() or ""):lower() == "single in group" and not Targeting.GroupedWithTarget(target) then return false end
-                    if not Casting.CastReady(spell) then return false end
                     return Casting.GroupBuffCheck(spell, target)
                 end,
             },
@@ -1272,7 +1271,7 @@ local _ClassConfig = {
                 load_cond = function(self) return Config:GetSetting('DoSTSlow') and not Casting.CanUseAA("Turgur's Swarm") end,
                 cond = function(self, spell, target)
                     if not Config:GetSetting('DoSTSlow') or Casting.CanUseAA("Turgur's Swarm") then return false end
-                    return Casting.DetSpellCheck(spell) and (spell and spell.RankName.SlowPct() or 0) > Targeting.GetTargetSlowedPct() and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
             {
@@ -1317,8 +1316,7 @@ local _ClassConfig = {
                 allowDead = true,
                 load_cond = function(self) return Casting.CanUseAA("Luminary's Synergy") and Config:GetSetting('DoHealOverTime') end,
                 cond = function(self, spell, target)
-                    if not Casting.CastReady(spell) then return false end
-                    return Targeting.MobHasLowHP() and spell.RankName.Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 30
+                    return Targeting.MobHasLowHP() and Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 30
                 end,
             },
         },
@@ -1334,7 +1332,7 @@ local _ClassConfig = {
                 end,
                 custom_func = function(self)
                     local twinHeal = Core.GetResolvedActionMapItem("TwinHealNuke")
-                    return Casting.UseSpell(twinHeal.RankName(), Core.GetMainAssistId(), false, false, 0)
+                    return Casting.UseSpell(Casting.GetRankName(twinHeal), Core.GetMainAssistId(), false, false, 0)
                 end,
             },
             { -- Calling "GetFirstMapItem" in a function so we don't need an entry for each of the below items... it simply chooses the "best"
@@ -1412,7 +1410,7 @@ local _ClassConfig = {
                     local pet = mq.TLO.Me.Pet
                     if pet.ID() > 0 then
                         Comms.PrintGroupMessage("Summoned a new %d %s pet named %s using '%s'!", pet.Level(),
-                            pet.Class.Name(), pet.CleanName(), spell.RankName())
+                            pet.Class.Name(), pet.CleanName(), Casting.GetRankName(spell))
                         mq.delay(50) -- slight delay to prevent chat bug with command issue
                         self:SetPetHold()
                     end
@@ -1451,7 +1449,7 @@ local _ClassConfig = {
                 load_cond = function() return Config:GetSetting('DoHealOverTime') and Casting.CanUseAA("Luminary's Synergy") end,
                 cond = function(self, spell)
                     if not Casting.CastReady(spell) then return false end
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 30
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 30
                 end,
             },
             {
@@ -1470,7 +1468,7 @@ local _ClassConfig = {
             {
                 name = "PetBuffSpell",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {
@@ -1604,7 +1602,7 @@ local _ClassConfig = {
                 -- We get Tala'tak at 74, but this doesn't use it until 90. Check Ranks.
                 load_cond = function(self) return Config:GetSetting('DoRunSpeed') and (mq.TLO.Me.AltAbility("Lupine Spirit").Rank() or -1) > 3 end,
                 active_cond = function(self, aaName)
-                    return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(1).ID())
+                    return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(1).ID())
                 end,
                 cond = function(self, aaName, target)
                     return Casting.GroupBuffAACheck(aaName, target)
@@ -1785,7 +1783,7 @@ local _ClassConfig = {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SlowSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
@@ -1797,7 +1795,7 @@ local _ClassConfig = {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SaryrnDot')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
@@ -1815,7 +1813,7 @@ local _ClassConfig = {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem(Casting.GetFirstMapItem({ "FastPoisonNuke", "PoisonNuke", "IceNuke", }))
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

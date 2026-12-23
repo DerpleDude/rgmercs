@@ -1143,7 +1143,8 @@ local _ClassConfig = {
         ---@param scope string "personal" or "group".
         ---@return boolean|nil False if nothing was on the cursor.
         HandleItemSummon = function(self, itemSource, scope)
-            mq.delay("2s", function() return mq.TLO.Cursor() ~= nil and mq.TLO.Cursor.ID() == mq.TLO.Spell(itemSource).RankName.Base(1)() or false end)
+            local summonedId = (type(itemSource) == "string" and Casting.GetAASpell(itemSource) or Casting.GetRankSpell(itemSource)).Base(1)()
+            mq.delay("2s", function() return mq.TLO.Cursor() ~= nil and mq.TLO.Cursor.ID() == summonedId end)
 
             if not mq.TLO.Cursor() then
                 Logger.log_debug("No valid item found on cursor, item handling aborted.")
@@ -1226,7 +1227,7 @@ local _ClassConfig = {
                 name = "PetIceFlame",
                 type = "Spell",
                 active_cond = function(self, spell)
-                    return mq.TLO.Me.PetBuff(spell.RankName.Name())() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
+                    return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
                 end,
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell)
@@ -1236,7 +1237,7 @@ local _ClassConfig = {
                 name = "PetHaste",
                 type = "Spell",
                 active_cond = function(self, spell)
-                    return mq.TLO.Me.PetBuff(spell.RankName.Name())() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
+                    return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil or mq.TLO.Me.PetBuff(spell.Name())() ~= nil
                 end,
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell, nil, true)
@@ -1292,12 +1293,12 @@ local _ClassConfig = {
                 type = "CustomFunc",
                 cond = function(self)
                     if not self.ResolvedActionMap['EarthPetItemSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['EarthPetItemSummon'].RankName.Base(1)()
+                    local baseItem = Casting.GetRankSpell(self.ResolvedActionMap['EarthPetItemSummon']).Base(1)()
                     return mq.TLO.FindItemCount(baseItem)() >= 1
                 end,
                 custom_func = function(self)
                     if not self.ResolvedActionMap['EarthPetItemSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['EarthPetItemSummon'].RankName.Base(1)()
+                    local baseItem = Casting.GetRankSpell(self.ResolvedActionMap['EarthPetItemSummon']).Base(1)()
                     if mq.TLO.FindItemCount(baseItem)() >= 1 then
                         local invItem = mq.TLO.FindItem(baseItem)
                         return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
@@ -1311,12 +1312,12 @@ local _ClassConfig = {
                 type = "CustomFunc",
                 cond = function(self)
                     if not self.ResolvedActionMap['FirePetItemSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['FirePetItemSummon'].RankName.Base(1)()
+                    local baseItem = Casting.GetRankSpell(self.ResolvedActionMap['FirePetItemSummon']).Base(1)()
                     return mq.TLO.FindItemCount(baseItem)() >= 1
                 end,
                 custom_func = function(self)
                     if not self.ResolvedActionMap['FirePetItemSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['FirePetItemSummon'].RankName.Base(1)()
+                    local baseItem = Casting.GetRankSpell(self.ResolvedActionMap['FirePetItemSummon']).Base(1)()
                     if mq.TLO.FindItemCount(baseItem)() >= 1 then
                         local invItem = mq.TLO.FindItem(baseItem)
                         return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
@@ -1442,7 +1443,7 @@ local _ClassConfig = {
                 type = "CustomFunc",
                 custom_func = function(self)
                     if not self.ResolvedActionMap['FireOrbSummon'] then return false end
-                    local baseItem = self.ResolvedActionMap['FireOrbSummon'].RankName.Base(1)() or "None"
+                    local baseItem = Casting.GetRankSpell(self.ResolvedActionMap['FireOrbSummon']).Base(1)() or "None"
                     if mq.TLO.FindItemCount(baseItem)() == 1 then
                         local invItem = mq.TLO.FindItem(baseItem)
                         return Casting.UseItem(invItem.Name(), Globals.AutoTargetID)
@@ -1727,7 +1728,7 @@ local _ClassConfig = {
                     for _, avoidZone in ipairs(Strings.split(Config:GetSetting('SparkAvoidList'), ",")) do
                         if Strings.TrimSpaces(avoidZone):lower() == zoneName then return false end
                     end
-                    local modRodItem = mq.TLO.Spell(aaName).RankName.Base(1)()
+                    local modRodItem = Casting.GetAASpell(aaName).Base(1)()
                     return modRodItem and DanNet.query(target.CleanName(), string.format("FindItemCount[%d]", modRodItem), 1000) == "0" and
                         (mq.TLO.Cursor.ID() or 0) == 0
                 end,
@@ -1743,7 +1744,7 @@ local _ClassConfig = {
                 load_cond = function() return Config:GetSetting('SummonModRods') end,
                 cond = function(self, aaName, target)
                     if not Casting.CanUseAA(aaName) or not Targeting.TargetIsACaster(target) then return false end
-                    local modRodItem = mq.TLO.Spell(aaName).RankName.Base(1)()
+                    local modRodItem = Casting.GetAASpell(aaName).Base(1)()
                     return modRodItem and DanNet.query(target.CleanName(), string.format("FindItemCount[%d]", modRodItem), 1000) == "0" and
                         (mq.TLO.Cursor.ID() or 0) == 0
                 end,
@@ -1794,7 +1795,7 @@ local _ClassConfig = {
                 name = "SkinDS",
                 type = "Spell",
                 cond = function(self, spell, target)
-                    if not Targeting.TargetIsTanking(target) or not Casting.CastReady(spell) then return false end
+                    if not Targeting.TargetIsTanking(target) then return false end
                     return Casting.GroupBuffCheck(spell, target, false, true)
                 end,
             },

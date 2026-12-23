@@ -274,8 +274,7 @@ local _ClassConfig = {
             if mq.TLO.Me.PctHPs() < Config:GetSetting('EmergencyStart') then return false end
             local burnDisc = { "Heel", "Speed", "FistDisc", "Palm", }
             for _, buffName in ipairs(burnDisc) do
-                local resolvedDisc = self:GetResolvedActionMapItem(buffName)
-                if resolvedDisc and resolvedDisc.RankName() == mq.TLO.Me.ActiveDisc.Name() then return false end
+                if Casting.DiscActive(self:GetResolvedActionMapItem(buffName)) then return false end
             end
             return true
         end,
@@ -352,13 +351,13 @@ local _ClassConfig = {
                 name = "MonkAura",
                 type = "Disc",
                 active_cond = function(self, discSpell)
-                    return Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
                 pre_activate = function(self, discSpell)
-                    if not Casting.AuraActiveByName(discSpell.RankName.Name()) then mq.TLO.Me.Aura(1).Remove() end
+                    if not Casting.AuraActiveByName(Casting.GetRankName(discSpell)) then mq.TLO.Me.Aura(1).Remove() end
                 end,
                 cond = function(self, discSpell)
-                    return not Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return not Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
             },
             {
@@ -428,6 +427,7 @@ local _ClassConfig = {
             {
                 name = "Imitate Death",
                 type = "AA",
+                mustWait = true,
                 load_cond = function(self) return Config:GetSetting('AggroFeign') end,
                 cond = function(self, aaName, target)
                     return Casting.OkayToCombatEscape()
@@ -518,18 +518,14 @@ local _ClassConfig = {
                 name = "Destructive Force",
                 type = "AA",
                 cond = function(self, aaName)
-                    local speedDisc = self:GetResolvedActionMapItem("Speed")
-                    if not Config:GetSetting("DoAEDamage") or not speedDisc then return false end
-                    return mq.TLO.Me.ActiveDisc.Name() == speedDisc.RankName() and Combat.AETargetCheck()
+                    return Config:GetSetting("DoAEDamage") and Casting.DiscActive(self:GetResolvedActionMapItem("Speed")) and Combat.AETargetCheck()
                 end,
             },
             { --pairs with Speed Focus Disc, single target, T2
                 name = "Focused Destructive Force",
                 type = "AA",
                 cond = function(self, aaName)
-                    local speedDisc = self:GetResolvedActionMapItem("Speed")
-                    if Config:GetSetting("DoAEDamage") or not speedDisc then return false end
-                    return mq.TLO.Me.ActiveDisc.Name() == speedDisc.RankName()
+                    return not Config:GetSetting("DoAEDamage") and Casting.DiscActive(self:GetResolvedActionMapItem("Speed"))
                 end,
             },
             {

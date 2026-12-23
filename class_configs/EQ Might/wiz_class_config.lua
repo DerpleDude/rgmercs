@@ -879,7 +879,7 @@ return {
                 type = "Spell",
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return (spell.Level() or 0) > (mq.TLO.Me.AltAbility("Etherealist's Unity").Spell.Trigger(1).Level() or 0) and Casting.SelfBuffCheck(spell)
+                    return (spell.Level() or 0) > (Casting.GetAASpell("Etherealist's Unity").Trigger(1).Level() or 0) and Casting.SelfBuffCheck(spell)
                 end,
             },
             {

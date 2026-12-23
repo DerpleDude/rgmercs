@@ -207,10 +207,10 @@ return {
                 name = "BerAura",
                 type = "Disc",
                 pre_activate = function(self, discSpell)
-                    if not Casting.AuraActiveByName(discSpell.RankName.Name()) then mq.TLO.Me.Aura(1).Remove() end
+                    if not Casting.AuraActiveByName(Casting.GetRankName(discSpell)) then mq.TLO.Me.Aura(1).Remove() end
                 end,
                 cond = function(self, discSpell)
-                    return not Casting.AuraActiveByName(discSpell.RankName.Name()) and mq.TLO.Me.PctEndurance() > 10
+                    return not Casting.AuraActiveByName(Casting.GetRankName(discSpell)) and mq.TLO.Me.PctEndurance() > 10
                 end,
             },
             {

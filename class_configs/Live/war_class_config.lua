@@ -326,9 +326,7 @@ local _ClassConfig = {
         --- Lets a disc replace our defense AC disc, but no other running disc.
         ---@return boolean True if a disc can be used.
         DiscOverwriteCheck = function(self)
-            local defenseBuff = Core.GetResolvedActionMapItem('DefenseACBuff')
-            if mq.TLO.Me.ActiveDisc.ID() and mq.TLO.Me.ActiveDisc.Name() ~= (defenseBuff and defenseBuff.RankName() or "None") then return false end
-            return true
+            return Casting.NoDiscActive() or Casting.DiscActive(Core.GetResolvedActionMapItem('DefenseACBuff'))
         end,
         --- Keeps our burn discs from overwriting one another, and holds them when we are low on HP.
         ---@return boolean True if a burn disc can be used.
@@ -336,8 +334,7 @@ local _ClassConfig = {
             if Core.AtEmergencyHP() then return false end
             local burnDisc = { "Fortitude", "Onslaught", "MightyStrike", "ChargeDisc", "OffensiveDisc", }
             for _, buffName in ipairs(burnDisc) do
-                local resolvedDisc = self:GetResolvedActionMapItem(buffName)
-                if resolvedDisc and resolvedDisc.RankName() == mq.TLO.Me.ActiveDisc.Name() then return false end
+                if Casting.DiscActive(self:GetResolvedActionMapItem(buffName)) then return false end
             end
             return true
         end,
@@ -498,13 +495,13 @@ local _ClassConfig = {
                 name = "AuraBuff",
                 type = "Disc",
                 active_cond = function(self, discSpell)
-                    return Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
                 pre_activate = function(self, discSpell)
-                    if not Casting.AuraActiveByName(discSpell.RankName.Name()) then mq.TLO.Me.Aura(1).Remove() end
+                    if not Casting.AuraActiveByName(Casting.GetRankName(discSpell)) then mq.TLO.Me.Aura(1).Remove() end
                 end,
                 cond = function(self, discSpell)
-                    return not Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return not Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
             },
             { --Charm Click, name function stops errors in rotation window when slot is empty
@@ -709,8 +706,7 @@ local _ClassConfig = {
                 name = "AbsorbDisc",
                 type = "Disc",
                 cond = function(self, discSpell)
-                    local standDisc = self:GetResolvedActionMapItem('StandDisc')
-                    return (not standDisc or mq.TLO.Me.ActiveDisc.Name() ~= standDisc.RankName())
+                    return not Casting.DiscActive(self:GetResolvedActionMapItem('StandDisc'))
                 end,
             },
             { --shares effect with StandDisc and Warlord's Bravery, offset from AbsorbDisc for automation flow/coverage
@@ -719,7 +715,7 @@ local _ClassConfig = {
                 cond = function(self, itemName)
                     local absorbDisc = Core.GetResolvedActionMapItem('AbsorbDisc')
                     local standDisc = Core.GetResolvedActionMapItem('StandDisc')
-                    return (not standDisc or mq.TLO.Me.ActiveDisc.Name() ~= standDisc.RankName()) and not mq.TLO.Me.Song(absorbDisc)()
+                    return not Casting.DiscActive(standDisc) and not mq.TLO.Me.Song(absorbDisc)()
                 end,
             },
             { --See above entries for notes
@@ -728,7 +724,7 @@ local _ClassConfig = {
                 cond = function(self, aaName)
                     local absorbDisc = Core.GetResolvedActionMapItem('AbsorbDisc')
                     local standDisc = Core.GetResolvedActionMapItem('StandDisc')
-                    return (not standDisc or mq.TLO.Me.ActiveDisc.Name() ~= standDisc.RankName()) and (not absorbDisc or mq.TLO.Me.Song(absorbDisc)()) and
+                    return not Casting.DiscActive(standDisc) and (not absorbDisc or mq.TLO.Me.Song(absorbDisc)()) and
                         not Casting.IHaveBuff("Guardian's Boon") and not Casting.IHaveBuff("Guardian's Bravery")
                 end,
             },

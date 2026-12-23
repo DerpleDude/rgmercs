@@ -441,6 +441,7 @@ local function Main()
             Logger.log_debug("Switching to Downtime state.")
 
             Targeting.PruneValidAutoTargets()
+            Casting.SetBurnState(false)
             Targeting.ForceBurnTargetID = 0
             Globals.LastPulledID        = 0
             Combat.PullStuckTime        = 0
@@ -448,7 +449,6 @@ local function Main()
             Globals.AutoTargetID        = 0
             Globals.CombatNavTargetId   = 0
             Globals.IgnoredTargetIDs    = Set.new({})
-            Globals.LastBurnCheck       = false
             Modules:ExecModule("Pull", "SetLastPullOrCombatEndedTimer")
             if Config:GetSetting('DoAutoEngage') then Core.StopAttack() end
         end

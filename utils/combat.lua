@@ -1390,6 +1390,39 @@ function Combat.FindWorstHurtMana(minMana)
     return worstId or 0
 end
 
+--- Returns true if the XTarget entry is a hostile mob in range of our AE damage.
+---@param xtarg xtarget The XTarget entry to test.
+---@return boolean
+function Combat.IsAEDamageTarget(xtarg)
+    return (xtarg.Distance3D() or 999) <= 80 and (xtarg.DistanceZ() or 999) <= 50 and Targeting.IsAEHater(xtarg)
+end
+
+--- Returns true if hitting the NPC with an AE would add a mob that isn't already in our fight.
+---@param spawn MQSpawn The nearby NPC to test.
+---@param fightingIDs table Set of spawn IDs that are already in our fight.
+---@return boolean
+function Combat.IsNeutralToAE(spawn, fightingIDs)
+    return not fightingIDs:contains(spawn.ID()) and not spawn.Dead() and not Targeting.IsTempPet(spawn)
+end
+
+--- Returns the nearest NPC in AE range that isn't already in our fight.
+---@param radius number Distance to search around us.
+---@param fightingIDs table Set of spawn IDs that are already in our fight.
+---@return MQSpawn|nil
+function Combat.FindNeutralInAERange(radius, fightingIDs)
+    local search = string.format("npc radius %d zradius 50", radius)
+    local i = 1
+    local spawn = mq.TLO.NearestSpawn(i, search)
+
+    while (spawn.ID() or 0) > 0 do
+        if Combat.IsNeutralToAE(spawn, fightingIDs) then return spawn end
+        i = i + 1
+        spawn = mq.TLO.NearestSpawn(i, search)
+    end
+
+    return nil
+end
+
 --- Returns true if AE taunt conditions are met (enough haters in range, optionally safe to taunt).
 ---@param printDebug boolean If true, logs verbose information about each candidate.
 ---@return boolean
@@ -1403,6 +1436,7 @@ function Combat.AETauntCheck(printDebug)
     local safeTaunt = Config:GetSetting('SafeAETaunt')
     local logHaters = printDebug and Logger.get_log_level() >= 5
     local seenHaters = Set.new({})
+    local fightingIDs = Set.new({ Globals.AutoTargetID, })
     local haterCount = 0
     local tauntCount = 0
     local me = mq.TLO.Me
@@ -1410,9 +1444,10 @@ function Combat.AETauntCheck(printDebug)
 
     for i = 1, slotCount do
         local xtarg = me.XTarget(i)
-        if Targeting.IsXTHater(xtarg) then
+        if (xtarg.Distance3D() or 999) <= 50 and Targeting.IsAEHater(xtarg) then
             local xtargID = xtarg.ID()
-            if not seenHaters:contains(xtargID) and not Globals.NoHateTargetIDs:contains(xtargID) and (xtarg.Distance3D() or 999) <= 50 then
+            if safeTaunt and not Globals.NoHateTargetIDs:contains(xtargID) and Targeting.IsFightingUs(xtarg) then fightingIDs:add(xtargID) end
+            if not seenHaters:contains(xtargID) and not Globals.NoHateTargetIDs:contains(xtargID) then
                 seenHaters:add(xtargID)
                 haterCount = haterCount + 1
                 if xtarg.PctAggro() < 100 and Globals.Constants.RGNotMezzedAnims:contains(xtarg.Animation()) then
@@ -1428,8 +1463,13 @@ function Combat.AETauntCheck(printDebug)
 
     if haterCount < minHaters or tauntCount == 0 then return false end
 
-    -- SafeAETaunt only: every nearby NPC must already be a hater
-    return haterCount >= mq.TLO.SpawnCount("NPC radius 50 zradius 50")()
+    -- SafeAETaunt only: every nearby NPC must already be in our fight, and one we were told not to taunt still blocks
+    local neutral = Combat.FindNeutralInAERange(50, fightingIDs)
+    if neutral and logHaters then
+        Logger.log_verbose("AETauntCheck(): %s(%d) is in range and not a taunt target, blocking AE taunts.", neutral.CleanName() or "None", neutral.ID() or 0)
+    end
+
+    return not neutral
 end
 
 --- Returns true if AE damage conditions are met (enough haters in range, optionally all mobs are haters).
@@ -1439,14 +1479,35 @@ end
 function Combat.AETargetCheck(printDebug, minCount)
     if not minCount then minCount = Config:GetSetting('AETargetCnt') end
 
-    local haters = mq.TLO.SpawnCount("NPC xtarhater radius 80 zradius 50")()
-    if haters < minCount or haters > Config:GetSetting('MaxAETargetCnt') then return false end
+    local me = mq.TLO.Me
+    -- no sense walking the list if we dont have enough xtargs to begin with
+    if (me.XTarget() or 0) < minCount then return false end
 
-    if Config:GetSetting('SafeAEDamage') then
-        local npcs = mq.TLO.SpawnCount("NPC radius 80 zradius 50")()
-        if haters < npcs then
+    local maxCount = Config:GetSetting('MaxAETargetCnt')
+    local safeDamage = Config:GetSetting('SafeAEDamage')
+    local seenHaters = Set.new({})
+    local fightingIDs = Set.new({ Globals.AutoTargetID, })
+    local haterCount = 0
+    for i = 1, me.XTargetSlots() or 0 do
+        local xtarg = me.XTarget(i)
+        if Combat.IsAEDamageTarget(xtarg) then
+            local xtargID = xtarg.ID()
+            if safeDamage and Targeting.IsFightingUs(xtarg) then fightingIDs:add(xtargID) end
+            if not seenHaters:contains(xtargID) then
+                seenHaters:add(xtargID)
+                haterCount = haterCount + 1
+                if haterCount > maxCount then return false end
+            end
+        end
+    end
+
+    if haterCount < minCount then return false end
+
+    if safeDamage then
+        local neutral = Combat.FindNeutralInAERange(80, fightingIDs)
+        if neutral then
             if printDebug then
-                Logger.log_verbose("AETargetCheck(): %d mobs in range but only %d xtarget haters, blocking AE damage actions.", npcs, haters)
+                Logger.log_verbose("AETargetCheck(): %s(%d) is in range and not a hater, blocking AE damage actions.", neutral.CleanName() or "None", neutral.ID() or 0)
             end
             return false
         end

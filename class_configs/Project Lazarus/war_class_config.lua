@@ -179,8 +179,7 @@ local _ClassConfig = {
             if Core.AtEmergencyHP() then return false end
             local burnDisc = { "Fortitude", "Onslaught", "StrikeDisc", }
             for _, buffName in ipairs(burnDisc) do
-                local resolvedDisc = self:GetResolvedActionMapItem(buffName)
-                if resolvedDisc and resolvedDisc.RankName() == mq.TLO.Me.ActiveDisc.Name() then return false end
+                if Casting.DiscActive(self:GetResolvedActionMapItem(buffName)) then return false end
             end
             return true
         end,
@@ -189,7 +188,7 @@ local _ClassConfig = {
         DefenseBuffCheck = function(self)
             local standDisc = Core.GetResolvedActionMapItem('StandDisc')
             if not standDisc then return false end
-            if standDisc() and mq.TLO.Me.ActiveDisc.Name() == standDisc.RankName() then return false end
+            if Casting.DiscActive(standDisc) then return false end
             local defBuff = { "Guardian's Boon", "Guardian's Bravery", "Warlord's Bravery", }
             for _, buffName in ipairs(defBuff) do
                 if mq.TLO.Me.Buff(buffName)() then return false end
@@ -335,13 +334,13 @@ local _ClassConfig = {
                 name = "AuraBuff",
                 type = "Disc",
                 active_cond = function(self, discSpell)
-                    return Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
                 pre_activate = function(self, discSpell)
-                    if not Casting.AuraActiveByName(discSpell.RankName.Name()) then mq.TLO.Me.Aura(1).Remove() end
+                    if not Casting.AuraActiveByName(Casting.GetRankName(discSpell)) then mq.TLO.Me.Aura(1).Remove() end
                 end,
                 cond = function(self, discSpell)
-                    return not Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return not Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
             },
         },

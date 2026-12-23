@@ -215,8 +215,7 @@ local _ClassConfig = {
             if Core.AtEmergencyHP() then return false end
             local burnDisc = { "Fortitude", "Onslaught", "StrikeDisc", "Steelwrath", }
             for _, buffName in ipairs(burnDisc) do
-                local resolvedDisc = self:GetResolvedActionMapItem(buffName)
-                if resolvedDisc and resolvedDisc.RankName() == mq.TLO.Me.ActiveDisc.Name() then return false end
+                if Casting.DiscActive(self:GetResolvedActionMapItem(buffName)) then return false end
             end
             return true
         end,
@@ -224,16 +223,19 @@ local _ClassConfig = {
         ---@return boolean True if a defensive disc can be used.
         DefenseBuffCheck = function(self)
             -- Allow healing disc to be cancelled by other defensive discs
-            if Casting.NoDiscActive() then return true end
-            local healingDisc = Core.GetResolvedActionMapItem('HealingDisc')
-            return healingDisc ~= nil and mq.TLO.Me.ActiveDisc.Name() == healingDisc.RankName()
+            return Casting.NoDiscActive() or Casting.DiscActive(Core.GetResolvedActionMapItem('HealingDisc'))
         end,
         --- Spreads out our melee mitigation buffs, since only the highest in slot 1 takes effect.
         ---@return boolean True if a melee mitigation buff can be used.
         MeleeMitBuffCheck = function(self)
             local standDisc = Core.GetResolvedActionMapItem('StandDisc')
             local protective = Core.GetResolvedActionMapItem('Protective')
-            local mitEffects = { (standDisc and standDisc.RankName() or ""), (protective and protective.RankName() or ""), "Guardian's Boon", "Guardian's Bravery", }
+            local mitEffects = {
+                (standDisc and Casting.GetRankName(standDisc) or ""),
+                (protective and Casting.GetRankName(protective) or ""),
+                "Guardian's Boon",
+                "Guardian's Bravery",
+            }
             for _, buffName in ipairs(mitEffects) do
                 if Casting.IHaveBuff(buffName) then return false end
             end
@@ -388,13 +390,13 @@ local _ClassConfig = {
                 name = "AuraBuff",
                 type = "Disc",
                 active_cond = function(self, discSpell)
-                    return Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
                 pre_activate = function(self, discSpell)
-                    if not Casting.AuraActiveByName(discSpell.RankName.Name()) then mq.TLO.Me.Aura(1).Remove() end
+                    if not Casting.AuraActiveByName(Casting.GetRankName(discSpell)) then mq.TLO.Me.Aura(1).Remove() end
                 end,
                 cond = function(self, discSpell)
-                    return not Casting.AuraActiveByName(discSpell.RankName.Name())
+                    return not Casting.AuraActiveByName(Casting.GetRankName(discSpell))
                 end,
             },
         },

@@ -386,7 +386,7 @@ return {
             cond = function(self, combat_state)
                 local downtime = combat_state == "Downtime" and Config:GetSetting('DowntimeFP') and Casting.OkayToBuff()
                 local combat = combat_state == "Combat"
-                return (downtime or combat) and not Casting.IHaveBuff(mq.TLO.Me.AltAbility('Paragon of Spirit').Spell) and Core.CombatActionsCheck()
+                return (downtime or combat) and not Casting.IHaveBuff(Casting.GetAASpell('Paragon of Spirit')) and Core.CombatActionsCheck()
             end,
         },
         {
@@ -449,7 +449,7 @@ return {
         PreferAtkBuffSpell = function(self)
             if mq.TLO.Me.Level() < 67 or not mq.TLO.FindItem("=Artifact of Irionu")() then return true end
             local atkBuff = self.ResolvedActionMap['AtkBuff']
-            return atkBuff and atkBuff() and ((atkBuff.Level() or 0) > 69 or (atkBuff.Name() == "Ferocity of Irionu" and (atkBuff.RankName.Rank() or 0) >= 2))
+            return atkBuff and atkBuff() and ((atkBuff.Level() or 0) > 69 or (atkBuff.Name() == "Ferocity of Irionu" and (Casting.GetRankSpell(atkBuff).Rank() or 0) >= 2))
         end,
     },
     ['Rotations']         = {
@@ -550,7 +550,7 @@ return {
                     return mq.TLO.Me.Level() < 68 or (slowSpell and (slowSpell.Level() or 99) >= 70) or not mq.TLO.FindItem("=Legendary Armband of Muada")()
                 end,
                 cond = function(self, spell, target)
-                    return Casting.DetSpellCheck(spell) and (spell.RankName.SlowPct() or 0) > (Targeting.GetTargetSlowedPct()) and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
         },
@@ -617,7 +617,7 @@ return {
                 type = "Spell",
                 load_cond = function(self) return Config:GetSetting('PetGuardChoice') == 2 end,
                 cond = function(self, spell)
-                    return Casting.CastReady(spell) and Casting.PetBuffCheck(spell)
+                    return Casting.PetBuffCheck(spell)
                 end,
             },
             {
@@ -625,7 +625,7 @@ return {
                 type = "Spell",
                 load_cond = function(self) return Config:GetSetting('PetGuardChoice') == 3 end,
                 cond = function(self, spell)
-                    return Casting.CastReady(spell) and Casting.PetBuffCheck(spell)
+                    return Casting.PetBuffCheck(spell)
                 end,
             },
         },
@@ -1017,7 +1017,7 @@ return {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SlowSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

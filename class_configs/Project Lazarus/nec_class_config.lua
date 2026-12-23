@@ -504,6 +504,7 @@ local _ClassConfig = {
             {
                 name = "Death's Effigy",
                 type = "AA",
+                mustWait = true,
                 cond = function(self, aaName, target)
                     if not Config:GetSetting('AggroFeign') then return false end
                     return Casting.OkayToCombatEscape()
@@ -842,7 +843,7 @@ local _ClassConfig = {
             {
                 name = "Reluctant Benevolence",
                 type = "AA",
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.AltAbility(aaName).Spell.RankName()) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName)) end,
                 cond = function(self, aaName) return not mq.TLO.Me.Song(aaName)() end,
             },
         },
@@ -869,7 +870,7 @@ local _ClassConfig = {
             {
                 name = "PetHaste",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {
@@ -900,7 +901,7 @@ local _ClassConfig = {
             if lichName then return lichName end
 
             local lichSpell = Core.GetResolvedActionMapItem('LichSpell')
-            if lichSpell and lichSpell() and Casting.IHaveBuff(lichSpell) then return lichSpell.RankName() end
+            if lichSpell and lichSpell() and Casting.IHaveBuff(lichSpell) then return Casting.GetRankName(lichSpell) end
 
             return nil
         end,

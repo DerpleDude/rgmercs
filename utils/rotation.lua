@@ -4,6 +4,7 @@ local Casting    = require("utils.casting")
 local Combat     = require("utils.combat")
 local Config     = require("utils.config")
 local Core       = require("utils.core")
+local Entries    = require("utils.entries")
 local Globals    = require("utils.globals")
 local Logger     = require("utils.logger")
 local Modules    = require("utils.modules")
@@ -67,40 +68,39 @@ end
 function Rotation.GetBestSpell(spellList, alreadyResolvedMap, entryToggles)
     local highestLevel = 0
     local selectedSpell = nil
+    local selectedRankName = nil
 
     for _, spellName in ipairs(spellList or {}) do
         local spell = mq.TLO.Spell(spellName)
         if spell() ~= nil and (entryToggles or {})[spellName] ~= false then
-            --Logger.log_debug("Found %s level(%d) rank(%s)", s, spell.Level(), spell.RankName())
-            if spell.Level() <= mq.TLO.Me.Level() then
-                if mq.TLO.Me.Book(spell.RankName.Name())() or mq.TLO.Me.CombatAbility(spell.RankName.Name())() then
-                    if spell.Level() > highestLevel then
-                        -- make sure we havent already found this one.
-                        local alreadyUsed = false
-                        for _, resolvedSpell in pairs(alreadyResolvedMap) do
-                            if type(resolvedSpell) ~= "string" and resolvedSpell.ID() == spell.ID() then
-                                alreadyUsed = true
-                            end
+            if spell.Level() <= mq.TLO.Me.Level() and spell.Level() > highestLevel then
+                local rankName = Casting.GetRankName(spell)
+                if mq.TLO.Me.Book(rankName)() or mq.TLO.Me.CombatAbility(rankName)() then
+                    -- make sure we havent already found this one.
+                    local alreadyUsed = false
+                    for _, resolvedSpell in pairs(alreadyResolvedMap) do
+                        if type(resolvedSpell) ~= "string" and resolvedSpell.ID() == spell.ID() then
+                            alreadyUsed = true
                         end
+                    end
 
-                        if not alreadyUsed then
-                            highestLevel = spell.Level()
-                            selectedSpell = spell
-                        end
+                    if not alreadyUsed then
+                        highestLevel = spell.Level()
+                        selectedSpell = spell
+                        selectedRankName = rankName
                     end
                     -- else         --temporarily removed, extreme spam, can possibly readd with Highest Only support so did not refactor
                     --     Comms.PrintGroupMessage(string.format(
                     --         "%s \aw [%s] \ax \ar ! MISSING SPELL ! \ax -- \ag %s \ax -- \aw LVL: %d \ax",
                     --         mq.TLO.Me.CleanName(), spellName,
-                    --         spell.RankName.Name(), spell.Level()))
+                    --         rankName, spell.Level()))
                 end
             end
         end -- end if spell nil check
     end
 
     if selectedSpell then
-        Logger.log_debug("\agFound\ax %s level(%d) rank(%s)", selectedSpell.BaseName(), selectedSpell.Level(),
-            selectedSpell.RankName())
+        Logger.log_debug("\agFound\ax %s level(%d) rank(%s)", selectedSpell.BaseName(), selectedSpell.Level(), selectedRankName)
     else
         Logger.log_debug("\arNo spell found for slot!")
     end
@@ -120,6 +120,7 @@ end
 function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMem)
     local ret = false
     local isGroup = nil
+    local ready = false
 
     if entry.type == nil then return false end -- bad data.
 
@@ -137,7 +138,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
         local itemName = resolvedActionMap[entry.name]
         if not itemName then itemName = entry.name end
 
-        if Casting.ItemReady(itemName) then
+        ready = Casting.ItemReady(itemName)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseItem(itemName, entry.no_target == true and nil or targetId, nil, nil, not entry.mustWait)
         end
@@ -150,7 +152,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not itemName or itemName:len() == 0 then return false end
 
-        if Casting.ItemReady(itemName) then
+        ready = Casting.ItemReady(itemName)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseItem(itemName, entry.no_target == true and nil or targetId, nil, nil, not entry.mustWait)
         end
@@ -162,11 +165,12 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not spell or not spell() then return false end
 
-        if Casting.SpellReady(spell, bAllowMem) then
+        ready = Casting.SpellReady(spell, bAllowMem)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
-            ret, isGroup = Casting.UseSpell(spell.RankName(), targetId, bAllowMem, entry.allowDead, entry.retries)
+            ret, isGroup = Casting.UseSpell(Casting.GetRankName(spell), targetId, bAllowMem, entry.allowDead, entry.retries)
         end
-        Logger.log_verbose("(Spell) Trying to use %s - %s :: %s", entry.name, spell.RankName(), ret and "\agSuccess" or "\arFailed!")
+        Logger.log_verbose("(Spell) Trying to use %s - %s :: %s", entry.name, spell.Name(), ret and "\agSuccess" or "\arFailed!")
     end
 
     if entry.type:lower() == "song" then
@@ -174,11 +178,12 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not songSpell or not songSpell() then return false end
 
-        if Casting.SongReady(songSpell, bAllowMem) then
+        ready = Casting.SongReady(songSpell, bAllowMem)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
-            ret = Casting.UseSong(songSpell.RankName(), targetId, bAllowMem, entry.retries)
+            ret = Casting.UseSong(Casting.GetRankName(songSpell), targetId, bAllowMem, entry.retries)
         end
-        Logger.log_verbose("(Song) Trying to use %s - %s :: %s", entry.name, songSpell.RankName(), ret and "\agSuccess" or "\arFailed!")
+        Logger.log_verbose("(Song) Trying to use %s - %s :: %s", entry.name, songSpell.Name(), ret and "\agSuccess" or "\arFailed!")
     end
 
     if entry.type:lower() == "disc" then
@@ -186,11 +191,12 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
 
         if not discSpell then return false end
 
-        if Casting.DiscReady(discSpell) then
+        ready = Casting.DiscReady(discSpell)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseDisc(discSpell, targetId, not entry.mustWait)
         end
-        Logger.log_verbose("(Disc) Trying to use %s - %s :: %s", entry.name, discSpell.RankName(), ret and "\agSuccess" or "\arFailed!")
+        Logger.log_verbose("(Disc) Trying to use %s - %s :: %s", entry.name, discSpell.Name(), ret and "\agSuccess" or "\arFailed!")
     end
 
     if entry.type:lower() == "aa" then
@@ -198,7 +204,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
         local aaName = resolvedActionMap[entry.name]
         if not aaName then aaName = entry.name end
 
-        if Casting.AAReady(aaName) then
+        ready = Casting.AAReady(aaName)
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret, isGroup = Casting.UseAA(aaName, targetId, entry.allowDead, entry.retries, not entry.mustWait)
         end
@@ -206,7 +213,8 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
     end
 
     if entry.type:lower() == "ability" then
-        if Casting.AbilityReady(entry.name, mq.TLO.Spawn(targetId)) then
+        ready = Casting.AbilityReady(entry.name, mq.TLO.Spawn(targetId))
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
             ret = Casting.UseAbility(entry.name, targetId)
         end
@@ -214,15 +222,18 @@ function Rotation.ExecEntry(caller, entry, targetId, resolvedActionMap, bAllowMe
     end
 
     if entry.type:lower() == "customfunc" then
-        if entry.custom_func then
+        ready = entry.custom_func ~= nil
+        if ready then
             Rotation.RunPreActivate(caller, resolvedActionMap, entry)
+            Casting.CastSent = true
             ret = Core.SafeCallFunc(string.format("Custom Func Entry: %s", entry.name), entry.custom_func, caller, targetId)
         end
         Logger.log_verbose("(Custom Function) Calling %s", entry.name, ret and "\agSuccess" or "\arFailed!")
     end
 
-    if entry.post_activate then
+    if ready and entry.post_activate then
         Logger.log_verbose("Running post-activate for %s.", entry.name)
+        Casting.CastSent = true
         entry.post_activate(caller, Rotation.GetEntryConditionArg(resolvedActionMap, entry), ret)
     end
 
@@ -307,14 +318,18 @@ end
 ---@param start_step number Rotation index to begin from this call.
 ---@param bAllowMem boolean If true, allows spell gem memorization.
 ---@param bDoFullRotation boolean? If true, always restart from step 1.
----@param fnRotationCond function? Re-checked each step; rotation stops on false.
+---@param fnRotationCond function? Rotation condition; rotation stops on false.
 ---@param entryToggles table Map of entry name → bool (false = skip).
 ---@return number nextStep The index to resume from on the next call.
 ---@return boolean anySuccess True if at least one entry executed successfully.
+---@return boolean fightChanged True if a fight starting or ending cut the rotation short.
 function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, steps, start_step, bAllowMem, bDoFullRotation, fnRotationCond, entryToggles)
     local stepsThisTime = 0
     local lastStepIdx   = 0
     local anySuccess    = false
+    local fightChanged  = false
+    local startState    = Combat.GetCachedCombatState()
+    Casting.CastSent    = false
 
     -- This is useful when class config wants to re-check every rotation condition every run
     -- For example, if gem1 meets all condition criteria, it WILL cast repeatedly on every cast
@@ -330,15 +345,21 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                     break
                 end
 
-                if fnRotationCond then
+                if fnRotationCond and lastStepIdx > 0 and (Casting.CastSent or startState ~= "Combat" or #targetTable > 1) then
                     local start = string.format("%.03f", Globals.GetTimeMS())
+                    local condPass = Core.SafeCallFunc("\tRotation Condition Loop Re-Check", fnRotationCond, caller, startState)
+                    -- The saved combat state can't change mid-rotation, so look for a fight that started or ended during a cast
+                    fightChanged = Casting.CastSent and Combat.GetCombatState() ~= startState
+                    local stop = string.format("%.03f", Globals.GetTimeMS())
+                    entry.lastRotationCondTimeSpent = stop - start
 
-                    if not Core.SafeCallFunc("\tRotation Condition Loop Re-Check", fnRotationCond, caller, Combat.GetCachedCombatState()) then
+                    if not condPass or fightChanged then
                         Logger.log_verbose("\arStopping Rotation Due to condition check failure!")
                         break
                     end
-                    local stop = string.format("%.03f", Globals.GetTimeMS())
-                    entry.lastRotationCondTimeSpent = stop - start
+                    Casting.CastSent = false
+                else
+                    entry.lastRotationCondTimeSpent = 0
                 end
 
                 if Config:GetSetting('ChaseOn') then
@@ -361,7 +382,11 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                 entry.lastCondTimeSpent = 0
                 entry.lastExecTimeSpent = 0
 
-                for _, targetId in ipairs(targetTable) do
+                -- Spells and songs that aren't ready can't be used on any target unless we can memorize them
+                local needsReady = not bAllowMem and Entries.IsGemmed(entry)
+                local canCast = not needsReady or Casting.CastReady(resolvedActionMap[entry.name])
+
+                for _, targetId in ipairs(canCast and targetTable or {}) do
                     if targetId and targetId > 0 then
                         local condStart = string.format("%.03f", Globals.GetTimeMS())
                         local pass, active = Rotation.TestConditionForEntry(caller, resolvedActionMap, entry, targetId)
@@ -390,6 +415,8 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                                 entryHadSuccess = true
                                 if isGroup then break end
                             end
+
+                            if needsReady and not Casting.CastReady(resolvedActionMap[entry.name]) then break end
                         end
 
                         if Globals.PauseMain then
@@ -399,6 +426,9 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                 end
 
                 entry.lastRun = { pass = entryPass, active = entryActive, }
+
+                local tStop = string.format("%.03f", Globals.GetTimeMS())
+                entry.lastTotalTimeSpent = tStop - tStart
 
                 if entryHadSuccess then
                     anySuccess = true
@@ -414,9 +444,6 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
                 else
                     Logger.log_verbose("\aoFailed Condition RunRotation(start(%d), step(%d), cur(%d))", start_step, steps, idx)
                 end
-
-                local tStop = string.format("%.03f", Globals.GetTimeMS())
-                entry.lastTotalTimeSpent = tStop - tStart
             end
         end
     end
@@ -430,7 +457,7 @@ function Rotation.Run(caller, rotationTable, targetTable, resolvedActionMap, ste
     Logger.log_verbose("Ended RunRotation(step(%d), start_step(%d), next(%d))", steps, (start_step or -1),
         lastStepIdx)
 
-    return lastStepIdx, anySuccess
+    return lastStepIdx, anySuccess, fightChanged
 end
 
 --- Reorders entryList in place to match a saved order of entry names, keying by name+occurrence so duplicate names stay distinct.
@@ -545,7 +572,7 @@ function Rotation.SetSpellLoadOutByPriority(caller, spellList, forceRepack)
                 Logger.log_debug("\aw  ==> Testing \at%s", spellName)
                 local bestSpell = Core.GetResolvedActionMapItem(spellName)
                 if bestSpell then
-                    local rankName = bestSpell.RankName()
+                    local rankName = Casting.GetRankName(bestSpell)
                     local bookSpell = mq.TLO.Me.Book(rankName)()
                     local pass = Core.SafeCallFunc(
                         string.format("Spell Condition Check: %s", bestSpell() or "None"), s.cond, caller, bestSpell)
@@ -675,23 +702,24 @@ function Rotation.SetSpellLoadOutByGem(caller, spellGemList)
                     Logger.log_debug("\aw  ==> Testing \at%s\aw for Gem \am%d", spellName, gem)
                     local bestSpell = Core.GetResolvedActionMapItem(spellName)
                     if bestSpell then
-                        local bookSpell = mq.TLO.Me.Book(bestSpell.RankName())()
+                        local rankName = Casting.GetRankName(bestSpell)
+                        local bookSpell = mq.TLO.Me.Book(rankName)()
                         local pass = Core.SafeCallFunc(
                             string.format("Spell Condition Check: %s", bestSpell() or "None"), s.cond, caller, bestSpell)
-                        local loadedSpell = spellsToLoad[bestSpell.RankName()] or false
+                        local loadedSpell = spellsToLoad[rankName] or false
 
                         if pass and bestSpell and bookSpell and not loadedSpell then
                             Logger.log_debug("    ==> \ayGem \am%d\ay will load \at%s\ax ==> \ag%s", gem, s
-                                .name, bestSpell.RankName())
+                                .name, rankName)
                             spellLoadOut[gem] = { selectedSpellData = s, spell = bestSpell, }
-                            spellsToLoad[bestSpell.RankName()] = true
+                            spellsToLoad[rankName] = true
                             curGem = curGem + 1
                             break
                         else
                             Logger.log_debug(
                                 "    ==> \ayGem \am%d will \arNOT\ay load \at%s (pass=%s, bestSpell=%s, bookSpell=%d, loadedSpell=%s)",
                                 gem, s.name,
-                                Strings.BoolToColorString(pass), bestSpell and bestSpell.RankName() or "", bookSpell or -1,
+                                Strings.BoolToColorString(pass), rankName, bookSpell or -1,
                                 Strings.BoolToColorString(loadedSpell))
                         end
                     else
@@ -720,40 +748,26 @@ end
 ---@param highestOnly boolean If true, only reports the highest-level missing spell.
 ---@return table The updated alreadyMissingSpells array.
 function Rotation.FindMissingSpells(varName, spellList, alreadyMissingSpells, highestOnly)
-    local tmpTable = {}
+    local usableSpells = {}
     for _, spellName in ipairs(spellList or {}) do
         local spell = mq.TLO.Spell(spellName)
-        if spell() ~= nil then
-            --Logger.log_debug("Found %s level(%d) rank(%s)", s, spell.Level(), spell.RankName())
-            if spell.Level() <= mq.TLO.Me.Level() then
-                if not mq.TLO.Me.Book(spell.RankName.Name())() and not mq.TLO.Me.CombatAbility(spell.RankName.Name())() then
-                    table.insert(tmpTable, { selectedSpellData = { name = varName, }, missing = true, spell = spell, })
-                else
-                    table.insert(tmpTable, { selectedSpellData = { name = varName, }, missing = false, spell = spell, })
-                end
-            end
-        end -- end if spell nil check
+        if spell() ~= nil and spell.Level() <= mq.TLO.Me.Level() then
+            table.insert(usableSpells, spell)
+        end
     end
 
-    if #tmpTable > 0 then
-        if not highestOnly then
-            for _, data in ipairs(tmpTable) do
-                Logger.log_debug("Set[%s] : Spell[%s (%d)] : Have[%s]", data.selectedSpellData.name, data.spell.RankName(), data.spell.Level(),
-                    Strings.BoolToColorString(not data.missing))
-                if data.missing then
-                    table.insert(alreadyMissingSpells, data)
-                end
-            end
-        else
-            table.sort(tmpTable, function(a, b) return a.spell.Level() > b.spell.Level() end)
-            for _, data in ipairs(tmpTable) do
-                Logger.log_debug("Set[%s] : Spell[%s (%d)]: Have[%s]", data.selectedSpellData.name, data.spell.RankName(), data.spell.Level(),
-                    Strings.BoolToColorString(not data.missing))
-            end
-            if tmpTable[1].missing then
-                table.insert(alreadyMissingSpells, tmpTable[1])
-            end
+    if highestOnly then
+        table.sort(usableSpells, function(a, b) return a.Level() > b.Level() end)
+    end
+
+    for _, spell in ipairs(usableSpells) do
+        local rankName = Casting.GetRankName(spell)
+        local missing = not mq.TLO.Me.Book(rankName)() and not mq.TLO.Me.CombatAbility(rankName)()
+        Logger.log_debug("Set[%s] : Spell[%s (%d)] : Have[%s]", varName, rankName, spell.Level(), Strings.BoolToColorString(not missing))
+        if missing then
+            table.insert(alreadyMissingSpells, { selectedSpellData = { name = varName, }, missing = true, spell = spell, })
         end
+        if highestOnly then break end
     end
 
     return alreadyMissingSpells
@@ -777,8 +791,10 @@ end
 --- Collects, per ability set, every listed spell or disc the character can use now, sorted by set name.
 ---@param abilitySets table Map of set name → array of spell names.
 ---@return table ownedSpellSets Array of {name, entries, resolvedMap} per set with at least one usable spell.
+---@return table ownedRankSpells Map of spell ID → the rank we have.
 function Rotation.FindAllOwnedSpells(abilitySets)
     local ownedSpellSets = {}
+    local ownedRankSpells = {}
 
     for setName, spellTable in pairs(abilitySets) do
         local entries = {}
@@ -786,11 +802,13 @@ function Rotation.FindAllOwnedSpells(abilitySets)
         for _, spellName in ipairs(spellTable or {}) do
             local spell = mq.TLO.Spell(spellName)
             if spell() ~= nil and spell.Level() <= mq.TLO.Me.Level() then
-                local rankName = spell.RankName.Name()
+                local rankSpell = Casting.GetRankSpell(spell)
+                local rankName = rankSpell.Name()
                 local isDisc = mq.TLO.Me.CombatAbility(rankName)() and true or false
                 if isDisc or mq.TLO.Me.Book(rankName)() then
                     table.insert(entries, { name = spellName, type = isDisc and "Disc" or "Spell", })
                     resolvedMap[spellName] = spell
+                    ownedRankSpells[spell.ID()] = rankSpell
                 end
             end
         end
@@ -801,7 +819,7 @@ function Rotation.FindAllOwnedSpells(abilitySets)
 
     table.sort(ownedSpellSets, function(a, b) return a.name < b.name end)
 
-    return ownedSpellSets
+    return ownedSpellSets, ownedRankSpells
 end
 
 --- Calls entry.pre_activate(caller, condArg) if the entry defines it,
@@ -812,6 +830,7 @@ end
 function Rotation.RunPreActivate(caller, resolvedActionMap, entry)
     if entry.pre_activate then
         Logger.log_verbose("Running pre-activate for %s.", entry.name)
+        Casting.CastSent = true
         entry.pre_activate(caller, Rotation.GetEntryConditionArg(resolvedActionMap, entry))
     end
 end
