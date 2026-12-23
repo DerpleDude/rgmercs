@@ -713,38 +713,29 @@ local _ClassConfig = {
             "Strength of Earth",  -- Level 7
         },
         ['DamageShield'] = {
-            "Legacy of Brackenbriars", -- Level 127
-            "Legacy of Bramblespikes", -- Level 125
-            "Legacy of Bloodspikes",   -- Level 120
-            "Legacy of Icebriars",     -- Level 115
-            "Icebriar Bulwark",        -- Level 112
-            "Legacy of Daggerspikes",  -- Level 110
-            "Daggerspike Bulwark",     -- Level 107
-            "Legacy of Daggerspurs",   -- Level 105
-            "Daggerspur Bulwark",      -- Level 102
-            "Legacy of Spikethistles", -- Level 100
-            "Spikethistle Bulwark",    -- Level 97
-            "Legacy of Spineburrs",    -- Level 95
-            "Spineburr Bulwark",       -- Level 92
-            "Legacy of Bonebriar",     -- Level 90
-            "Bonebriar Bulwark",       -- Level 87
-            "Legacy of Brierbloom",    -- Level 85
-            "Brierbloom Bulwark",      -- Level 82
-            "Legacy of Viridithorns",  -- Level 80
-            "Viridifloral Bulwark",    -- Level 77
-            "Legacy of Viridiflora",   -- Level 75
-            "Viridifloral Shield",     -- Level 72
-            "Legacy of Nettles",       -- Level 70
-            "Legacy of Bracken",       -- Level 65
-            "Shield of Bracken",       -- Level 63
-            "Legacy of Thorn",         -- Level 59
-            "Shield of Blades",        -- Level 58
-            "Legacy of Spike",         -- Level 49
-            "Shield of Thorns",        -- Level 47
-            "Shield of Spikes",        -- Level 37
-            "Shield of Brambles",      -- Level 27
-            "Shield of Barbs",         -- Level 17
-            "Shield of Thistles",      -- Level 7
+            "Legacy of Brackenbriars",   -- Level 127
+            "Legacy of Bramblespikes",   -- Level 125
+            "Legacy of Bloodspikes",     -- Level 120
+            "Legacy of Icebriars",       -- Level 115
+            "Legacy of Daggerspikes",    -- Level 110
+            "Legacy of Daggerspurs",     -- Level 105
+            "Legacy of Spikethistles",   -- Level 100
+            "Legacy of Spineburrs",      -- Level 95
+            "Legacy of Bonebriar",       -- Level 90
+            "Legacy of Brierbloom",      -- Level 85
+            "Legacy of Viridithorns",    -- Level 80
+            "Legacy of Viridiflora",     -- Level 75
+            "Legacy of Nettles",         -- Level 70
+            "Legacy of Bracken",         -- Level 65
+            "Ancient: Legacy of Blades", -- Level 60
+            "Legacy of Thorn",           -- Level 59
+            "Legacy of Spike",           -- Level 49
+            -- Before this, use ST filler
+            "Shield of Thorns",          -- Level 47
+            "Shield of Spikes",          -- Level 37
+            "Shield of Brambles",        -- Level 27
+            "Shield of Barbs",           -- Level 17
+            "Shield of Thistles",        -- Level 7
         },
         ['MoveSpells'] = {
             "Flight of Falcons", -- Level 91
@@ -1370,8 +1361,10 @@ local _ClassConfig = {
             {
                 name = "DamageShield",
                 type = "Spell",
+                load_cond = function(self) return Config:GetSetting('DoGroupDmgShield') end,
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell, target)
+                    if (spell.TargetType() or ""):lower() ~= "group v2" and not Targeting.TargetIsTanking(target) then return false end
                     return Casting.GroupBuffCheck(spell, target)
                 end,
             },
@@ -1864,6 +1857,19 @@ local _ClassConfig = {
             Default = true,
             FAQ = "Why am I spamming my Group Regen buff?",
             Answer = "Certain Shaman and Druid group regen buffs report cross-stacking. You should deselect the option on one of the PCs if they are grouped together.",
+        },
+        ['DoGroupDmgShield']  = {
+            DisplayName = "Group Dmg Shield",
+            Group = "Abilities",
+            Header = "Buffs",
+            Category = "Group",
+            Index = 107,
+            Tooltip = "Use your group damage shield buff.",
+            RequiresLoadoutChange = true,
+            Default = true,
+            FAQ = "Why do my druid and mage constantly both try to use the damage shield?",
+            Answer =
+            "The internal mechanisms used to check stacking for these DS buffs report cross-stacking and can lead to spamming. Disable using damage shields on one or the other.",
         },
         ['DoTwincast']        = {
             DisplayName = "Use Twincast Spell",
