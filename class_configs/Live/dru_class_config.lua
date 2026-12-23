@@ -713,39 +713,39 @@ local _ClassConfig = {
             "Strength of Earth",  -- Level 7
         },
         ['DamageShield'] = {
-            "Legacy of Brackenbriars", -- Level 127
-            "Legacy of Bramblespikes", -- Level 125
-            "Legacy of Bloodspikes",   -- Level 120
-            "Legacy of Icebriars",     -- Level 115
-            "Icebriar Bulwark",        -- Level 112
-            "Legacy of Daggerspikes",  -- Level 110
-            "Daggerspike Bulwark",     -- Level 107
-            "Legacy of Daggerspurs",   -- Level 105
-            "Daggerspur Bulwark",      -- Level 102
-            "Legacy of Spikethistles", -- Level 100
-            "Spikethistle Bulwark",    -- Level 97
-            "Legacy of Spineburrs",    -- Level 95
-            "Spineburr Bulwark",       -- Level 92
-            "Legacy of Bonebriar",     -- Level 90
-            "Bonebriar Bulwark",       -- Level 87
-            "Legacy of Brierbloom",    -- Level 85
-            "Brierbloom Bulwark",      -- Level 82
-            "Legacy of Viridithorns",  -- Level 80
-            "Viridifloral Bulwark",    -- Level 77
-            "Legacy of Viridiflora",   -- Level 75
-            "Viridifloral Shield",     -- Level 72
-            "Legacy of Nettles",       -- Level 70
-            "Legacy of Bracken",       -- Level 65
-            "Shield of Bracken",       -- Level 63
-            "Ancient: Legacy of Blades", --Level 60
-            "Legacy of Thorn",         -- Level 59
-            "Shield of Blades",        -- Level 58
-            "Legacy of Spike",         -- Level 49
-            "Shield of Thorns",        -- Level 47
-            "Shield of Spikes",        -- Level 37
-            "Shield of Brambles",      -- Level 27
-            "Shield of Barbs",         -- Level 17
-            "Shield of Thistles",      -- Level 7
+            "Legacy of Brackenbriars",   -- Level 127
+            "Legacy of Bramblespikes",   -- Level 125
+            "Legacy of Bloodspikes",     -- Level 120
+            "Legacy of Icebriars",       -- Level 115
+            "Icebriar Bulwark",          -- Level 112
+            "Legacy of Daggerspikes",    -- Level 110
+            "Daggerspike Bulwark",       -- Level 107
+            "Legacy of Daggerspurs",     -- Level 105
+            "Daggerspur Bulwark",        -- Level 102
+            "Legacy of Spikethistles",   -- Level 100
+            "Spikethistle Bulwark",      -- Level 97
+            "Legacy of Spineburrs",      -- Level 95
+            "Spineburr Bulwark",         -- Level 92
+            "Legacy of Bonebriar",       -- Level 90
+            "Bonebriar Bulwark",         -- Level 87
+            "Legacy of Brierbloom",      -- Level 85
+            "Brierbloom Bulwark",        -- Level 82
+            "Legacy of Viridithorns",    -- Level 80
+            "Viridifloral Bulwark",      -- Level 77
+            "Legacy of Viridiflora",     -- Level 75
+            "Viridifloral Shield",       -- Level 72
+            "Legacy of Nettles",         -- Level 70
+            "Legacy of Bracken",         -- Level 65
+            "Shield of Bracken",         -- Level 63
+            "Ancient: Legacy of Blades", -- Level 60
+            "Legacy of Thorn",           -- Level 59
+            "Shield of Blades",          -- Level 58
+            "Legacy of Spike",           -- Level 49
+            "Shield of Thorns",          -- Level 47
+            "Shield of Spikes",          -- Level 37
+            "Shield of Brambles",        -- Level 27
+            "Shield of Barbs",           -- Level 17
+            "Shield of Thistles",        -- Level 7
         },
         ['MoveSpells'] = {
             "Flight of Falcons", -- Level 91
