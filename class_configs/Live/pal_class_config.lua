@@ -1229,7 +1229,7 @@ local _ClassConfig = {
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
                     if not Casting.CastReady(spell) then return false end
-                    return Casting.SelfBuffCheck(spell) and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 30
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 30
                 end,
             },
             {
@@ -1276,7 +1276,7 @@ local _ClassConfig = {
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
                     if not Casting.CastReady(spell) then return false end
-                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 45
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 45
                 end,
             },
         },

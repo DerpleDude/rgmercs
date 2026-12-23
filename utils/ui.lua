@@ -3,6 +3,7 @@ local Icons                        = require('mq.ICONS')
 local Set                          = require('mq.set')
 local ImAnim                       = require('ImAnim')
 local ImGui                        = require('ImGui')
+local Casting                      = require("utils.casting")
 local ClassLoader                  = require('utils.classloader')
 local Comms                        = require("utils.comms")
 local Config                       = require('utils.config')
@@ -410,7 +411,6 @@ end
 
 --- Renders a floating AA overlay window aligned to the in-game AA window.
 function Ui.RenderAAOverlay()
-    local Casting = require("utils.casting")
     if not Config:GetSetting('EnableAAOverlay') then return end
 
     local aaWnd = mq.TLO.Window("AAwindow")
@@ -1925,7 +1925,6 @@ end
 --- Renders the spell loadout table (gem, icon, var name, level, rank name).
 ---@param loadoutTable table Map of gem slot → { spell, selectedSpellData } entries.
 function Ui.RenderLoadoutTable(loadoutTable)
-    local Casting = require("utils.casting")
     if ImGui.BeginTable("Spells", 5, bit32.bor(ImGuiTableFlags.Resizable, ImGuiTableFlags.Borders)) then
         ImGui.TableSetupColumn('Icon', (ImGuiTableColumnFlags.WidthFixed), 20.0)
         ImGui.TableSetupColumn('Gem', (ImGuiTableColumnFlags.WidthFixed), 20.0)
@@ -2005,7 +2004,6 @@ end
 ---@return boolean reordered True if an entry was reordered this frame.
 ---@return boolean resetRequested True if the user reset this list to default order this frame.
 function Ui.RenderRotationTable(name, rotationTable, resolvedActionMap, rotationState, entryToggles, hideRotationCols, reorderable)
-    local Casting = require("utils.casting")
     local entryTogglesChanged = false
     local showDebugTiming = Config:GetSetting('ShowDebugTiming')
     local pendingSwap = nil
