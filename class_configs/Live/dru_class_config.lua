@@ -1283,7 +1283,7 @@ local _ClassConfig = {
                 end,
                 custom_func = function(self)
                     local twinHeal = Core.GetResolvedActionMapItem("TwinHealNuke")
-                    return Casting.UseSpell(twinHeal.RankName(), Core.GetMainAssistId(), false, false, 0)
+                    return Casting.UseSpell(Casting.GetRankName(twinHeal), Core.GetMainAssistId(), false, false, 0)
                 end,
             },
         },
@@ -1379,7 +1379,7 @@ local _ClassConfig = {
                 name = "Spirit of Eagles",
                 type = "AA",
                 active_cond = function(self, aaName)
-                    return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(1).ID())
+                    return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(1).ID())
                 end,
                 cond = function(self, aaName, target)
                     local bookSpell = self:GetResolvedActionMapItem('MoveSpells')
@@ -1396,7 +1396,7 @@ local _ClassConfig = {
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell, target)
                     if Config.TempSettings.NoLevZone then return false end
-                    local aaSpellLvl = mq.TLO.Me.AltAbility("Spirit of Eagles").Spell.Trigger(1).Level() or 0
+                    local aaSpellLvl = Casting.GetAASpell("Spirit of Eagles").Trigger(1).Level() or 0
                     if not Config:GetSetting("DoMoveBuffs") or aaSpellLvl >= (spell.Level() or 0) then return false end
                     return Casting.GroupBuffCheck(spell, target)
                 end,
@@ -1489,7 +1489,7 @@ local _ClassConfig = {
                 type = "AA",
                 active_cond = function(self, aaName) return Casting.IHaveBuff(aaName) end,
                 cond = function(self, aaName)
-                    return Casting.SelfBuffAACheck(aaName, nil, true) and mq.TLO.Me.AltAbility(aaName).Spell.RankName.Stacks()
+                    return Casting.SelfBuffAACheck(aaName, nil, true)
                 end,
             },
             {

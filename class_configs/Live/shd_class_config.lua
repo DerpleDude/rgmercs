@@ -1024,7 +1024,7 @@ local _ClassConfig = {
                     return Config:GetSetting('ProcChoice') == 1 or
                         (Config:GetSetting('ProcChoice') == 2 and not Casting.CanUseAA("Dark Lord's Unity (Beza)"))
                 end,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(2).ID() or 0) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(2).ID() or 0) end,
                 cond = function(self, aaName, target)
                     return Casting.SelfBuffAACheck(aaName)
                 end,
@@ -1034,7 +1034,7 @@ local _ClassConfig = {
                 type = "AA",
                 tooltip = Tooltips.DLUB,
                 load_cond = function() return Config:GetSetting('ProcChoice') == 2 end,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.Trigger(2).ID() or 0) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).Trigger(2).ID() or 0) end,
                 cond = function(self, aaName, target)
                     return Casting.SelfBuffAACheck(aaName)
                 end,
@@ -1127,7 +1127,7 @@ local _ClassConfig = {
                 load_cond = function(self) return Core.IsTanking() end,
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 60
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 60
                 end,
             },
             {
@@ -1138,7 +1138,7 @@ local _ClassConfig = {
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
                     if not Casting.CastReady(spell) then return false end
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 45
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 45
                 end,
             },
             {
@@ -1148,7 +1148,7 @@ local _ClassConfig = {
                 load_cond = function(self) return Core.IsTanking() end,
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 30
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 30
                 end,
             },
             {
@@ -1156,7 +1156,7 @@ local _ClassConfig = {
                 type = "AA",
                 tooltip = Tooltips.HateBuff,
                 load_cond = function() return Config:GetSetting('DoHateBuff') end,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.ID()) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).ID()) end,
                 cond = function(self, aaName)
                     return Casting.SelfBuffAACheck(aaName)
                 end,
@@ -1184,7 +1184,7 @@ local _ClassConfig = {
                 name = "Scourge Skin",
                 type = "AA",
                 --tooltip = Tooltips.ScourgeSkin,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.ID()) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).ID()) end,
                 cond = function(self, aaName)
                     if not Core.IsTanking() then return false end
                     return Casting.SelfBuffAACheck(aaName)
@@ -1214,7 +1214,7 @@ local _ClassConfig = {
                 name = "PetHaste",
                 type = "Spell",
                 tooltip = Tooltips.PetHaste,
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell)
                 end,
@@ -1860,73 +1860,73 @@ local _ClassConfig = {
         {
             id = 'SpearNuke',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('SpearNuke').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('SpearNuke').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SpearNuke')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SpearNuke')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SpearNuke')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'Terror',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('Terror').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('Terror').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('Terror')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'Terror2',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('Terror2').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('Terror2').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror2')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror2')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('Terror2')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'ForPower',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('ForPower').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('ForPower').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('ForPower')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('ForPower')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('ForPower')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'LifeTap',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('LifeTap').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('LifeTap').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('LifeTap')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'LifeTap2',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('LifeTap2').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('LifeTap2').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap2')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap2')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('LifeTap2')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

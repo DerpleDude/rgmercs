@@ -1040,7 +1040,7 @@ local _ClassConfig = {
             {
                 name = "PetHaste",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {
@@ -1065,7 +1065,7 @@ local _ClassConfig = {
             if lichName then return lichName end
 
             local lichSpell = Core.GetResolvedActionMapItem('LichSpell')
-            if lichSpell and lichSpell() and Casting.IHaveBuff(lichSpell) then return lichSpell.RankName() end
+            if lichSpell and lichSpell() and Casting.IHaveBuff(lichSpell) then return Casting.GetRankName(lichSpell) end
 
             return nil
         end,

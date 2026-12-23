@@ -1043,7 +1043,7 @@ local _ClassConfig    = {
         --- Puts the crystal Azure Mind Crystal just summoned into our bags so the cursor is free.
         ---@return boolean|nil False if no crystal was on the cursor.
         StashCrystal = function()
-            mq.delay("2s", function() return mq.TLO.Cursor.ID() == mq.TLO.Me.AltAbility("Azure Mind Crystal").Spell.Base(1)() end)
+            mq.delay("2s", function() return mq.TLO.Cursor.ID() == Casting.GetAASpell("Azure Mind Crystal").Base(1)() end)
 
             if not mq.TLO.Cursor() then
                 Logger.log_debug("No valid item found on cursor, item handling aborted.")
@@ -1565,7 +1565,7 @@ local _ClassConfig    = {
                 type = "Spell",
                 load_cond = function() return Config:GetSetting('DoSlow') and not Casting.CanUseAA("Slowing Helix") and not Core.GetResolvedActionMapItem('CripSlowSpell') end,
                 cond = function(self, spell, target)
-                    return Casting.DetSpellCheck(spell) and (spell.RankName.SlowPct() or 0) > (Targeting.GetTargetSlowedPct()) and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
             {
@@ -1615,25 +1615,25 @@ local _ClassConfig    = {
         {
             id = 'TashSpell',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('TashSpell').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('TashSpell').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('TashSpell')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('TashSpell')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('TashSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'Dispel',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('Dispel').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('Dispel').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Dispel')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Dispel')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('Dispel')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

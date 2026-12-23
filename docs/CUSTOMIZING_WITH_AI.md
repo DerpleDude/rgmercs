@@ -280,12 +280,12 @@ Some classes carry `Mez`, `Charm`, `Cure`, `Rez`, and `Dispel` tables. Entries a
 {
     id = 'SpearNuke',
     Type = "Spell",
-    DisplayName = function() return Core.GetResolvedActionMapItem('SpearNuke').RankName.Name() or "" end,
-    AbilityName = function() return Core.GetResolvedActionMapItem('SpearNuke').RankName.Name() or "" end,
+    DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SpearNuke')) or "" end,
+    AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SpearNuke')) or "" end,
     AbilityRange = 200,
     cond = function(self)
-        local resolved = Core.GetResolvedActionMapItem('SpearNuke')
-        return resolved ~= nil and mq.TLO.Me.Gem(resolved.RankName.Name() or "")() ~= nil
+        local resolvedSpell = Core.GetResolvedActionMapItem('SpearNuke')
+        return resolvedSpell ~= nil and Casting.SpellLoaded(resolvedSpell)
     end,
 },
 ```
@@ -407,7 +407,7 @@ end
 ```
 
 - **`self`** — the class config table itself. Lets you reach class-specific helpers (`self.Helpers.SomeCheck(self)`).
-- **`action`** — the resolved spell/AA/item/disc, as an MQ TLO object. Use `action.RankName()`, `action.Name()`, `action.ID()`, etc. Not all rotation types pass this — `Ability` and some `AA` entries may not.
+- **`action`** — for `Spell`, `Song` and `Disc` entries, the resolved spell as an MQ TLO object: `action.Name()`, `action.ID()`, etc. Use `Casting.GetRankSpell(action)` for the rank you own, or `Casting.GetRankName(action)` for just its name. For `AA`, `Item` and `Ability` entries it's the name; `Casting.GetAASpell(aaName)` gives the spell an AA casts.
 - **`target`** — the resolved target spawn, as an MQ TLO. Use `target.ID()`, `target.PctHPs()`, `target.Distance()`, etc. Only meaningful when the rotation has a target (most combat rotations do).
 
 All three are passed to every rotation entry `cond`; take only what you use — `function(self)` is fine. Name the second arg to match the entry type (`spell`, `discSpell`, `aaName`, `itemName`) when you need the resolved ability, and add `target` when you need the spawn.

@@ -63,6 +63,7 @@ Module.TempSettings.CombatModeChangeTime     = 0
 Module.TempSettings.MissingSpells            = {}
 Module.TempSettings.MissingSpellsHighestOnly = true
 Module.TempSettings.OwnedAbilitySetSpells    = {}
+Module.TempSettings.OwnedRankSpells          = {}
 Module.TempSettings.QueuedAbilities          = {}
 Module.TempSettings.ImmuneTargets            = {}
 Module.TempSettings.RotationClickies         = Set.new({})
@@ -479,10 +480,10 @@ Module.CommandHandlers                       = {
 
             local actionHandlers = {
                 spell = function(classModule)
-                    classModule:QueueAbility("spell", action.RankName(), targetId)
+                    classModule:QueueAbility("spell", Casting.GetRankName(action), targetId)
                 end,
                 song = function(classModule)
-                    classModule:QueueAbility("song", action.RankName(), targetId)
+                    classModule:QueueAbility("song", Casting.GetRankName(action), targetId)
                 end,
                 aa = function(classModule)
                     classModule:QueueAbility("aa", action, targetId)
@@ -491,7 +492,7 @@ Module.CommandHandlers                       = {
                     classModule:QueueAbility("item", action, targetId)
                 end,
                 disc = function(classModule)
-                    classModule:QueueAbility("disc", action.RankName(), targetId, action)
+                    classModule:QueueAbility("disc", Casting.GetRankName(action), targetId, action)
                 end,
             }
 
@@ -863,7 +864,8 @@ function Module:RenderGemLoadoutTable(loadoutTable)
             ImGui.TableNextRow()
 
             ImGui.TableNextColumn()
-            if data then Ui.DrawInspectableSpellIcon(data.spell) end
+            local rankSpell = data and Casting.GetRankSpell(data.spell)
+            if rankSpell then Ui.DrawInspectableSpellIcon(rankSpell) end
 
             ImGui.TableNextColumn()
             ImGui.Selectable(string.format("%d##gemrow_%d", gem, gem), false,
@@ -899,10 +901,10 @@ function Module:RenderGemLoadoutTable(loadoutTable)
             if data then Ui.RenderText(tostring(data.spell.Level())) end
 
             ImGui.TableNextColumn()
-            if data then
-                local _, clicked = ImGui.Selectable(data.spell.RankName())
-                if clicked then data.spell.RankName.Inspect() end
-                Ui.Tooltip(string.format("%s: %s (click to inspect)", data.selectedSpellData.name or "Spell", data.spell.RankName() or "Unknown"))
+            if rankSpell then
+                local _, clicked = ImGui.Selectable(rankSpell.Name())
+                if clicked then rankSpell.Inspect() end
+                Ui.Tooltip(string.format("%s: %s (click to inspect)", data.selectedSpellData.name or "Spell", rankSpell.Name() or "Unknown"))
                 if gem == swapGem and hasOrder and (data.spell.RecastTime() or 0) >= 30000 then
                     ImGui.SameLine()
                     ImGui.PushStyleColor(ImGuiCol.Text, Globals.Constants.Colors.ConditionFailColor)
@@ -980,7 +982,7 @@ function Module:SetCombatMode(mode)
     end
 
     self.TempSettings.MissingSpells = Rotation.FindAllMissingSpells(self.ClassConfig.AbilitySets, self.TempSettings.MissingSpellsHighestOnly)
-    self.TempSettings.OwnedAbilitySetSpells = Rotation.FindAllOwnedSpells(self.ClassConfig.AbilitySets)
+    self.TempSettings.OwnedAbilitySetSpells, self.TempSettings.OwnedRankSpells = Rotation.FindAllOwnedSpells(self.ClassConfig.AbilitySets)
 
     Modules:ExecAll("OnCombatModeChanged")
 end
@@ -1003,7 +1005,7 @@ function Module:ComputedLoadoutMatchesCurrent()
     for gem = 1, me.NumGems() do
         if Casting.IsGemEnabled(gem) then
             local entry = candidate[gem]
-            local computedRank = entry and entry.spell and entry.spell.RankName() or nil
+            local computedRank = entry and entry.spell and Casting.GetRankName(entry.spell) or nil
             if computedRank ~= me.Gem(gem)() then
                 self.ResolvedActionMap = savedMap
                 return false
@@ -1026,7 +1028,7 @@ function Module:ReconcileLoadout()
     for gem = 1, numGems do
         local loadoutData = self.SpellLoadOut[gem]
         if loadoutData then
-            local desiredRank = loadoutData.spell and loadoutData.spell.RankName() or nil
+            local desiredRank = loadoutData.spell and Casting.GetRankName(loadoutData.spell) or nil
             if desiredRank and me.Gem(gem)() ~= desiredRank then
                 Logger.log_debug("\ayReconcile:\ax gem \am%d\ax mismatch (have=\at%s\ax, want=\ag%s\ax)",
                     gem, tostring(me.Gem(gem)()), desiredRank)
@@ -1050,13 +1052,13 @@ function Module:PromptRestoreSwapSlot()
     for gem = 1, me.NumGems() do
         if gem ~= swapGem then
             local entry = self.SpellLoadOut[gem]
-            local rank = entry and entry.spell and entry.spell.RankName() or nil
+            local rank = entry and entry.spell and Casting.GetRankName(entry.spell) or nil
             if rank and me.Gem(gem)() ~= rank then return end
         end
     end
 
     local desired = self.SpellLoadOut[swapGem]
-    local desiredRank = desired and desired.spell and desired.spell.RankName() or nil
+    local desiredRank = desired and desired.spell and Casting.GetRankName(desired.spell) or nil
     if not desiredRank then return end
     if me.Gem(swapGem)() == desiredRank then return end
 
@@ -1204,7 +1206,8 @@ function Module:RenderAbilitySetWithToggle(abilitySet)
             local entryTogglesChanged = false
             for idx, entry in ipairs(abilitySet.entries) do
                 local spell = abilitySet.resolvedMap[entry.name]
-                local rankName = spell.RankName() or entry.name
+                local rankSpell = self:GetOwnedRankSpell(spell)
+                local rankName = rankSpell.Name() or entry.name
                 local isPicked = resolvedSpell ~= nil and resolvedSpell.ID() == spell.ID()
                 if not isPicked then ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 0.5) end
                 ImGui.TableNextRow()
@@ -1222,7 +1225,7 @@ function Module:RenderAbilitySetWithToggle(abilitySet)
                     ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Globals.Constants.Colors.NearBlack)
                     local _, clicked = ImGui.Selectable(rankName)
                     if clicked then
-                        spell.RankName.Inspect()
+                        rankSpell.Inspect()
                     end
                     ImGui.PopStyleColor(2)
                     Ui.Tooltip(string.format("%s: %s (click to inspect)", entry.type, rankName))
@@ -1764,7 +1767,7 @@ function Module:MidSongAllowed(entry)
         castTime = discSpell and discSpell.MyCastTime() or 0
     elseif entryType == "aa" then
         local aaName = self.ResolvedActionMap[entry.name] or entry.name
-        castTime = aaName and (mq.TLO.Me.AltAbility(aaName).Spell.MyCastTime() or 0) or 0
+        castTime = aaName and (Casting.GetAASpell(aaName).MyCastTime() or 0) or 0
     elseif entryType == "item" or entryType == "clickyitem" then
         local itemName = entryType == "clickyitem" and (entry.name and Config:GetSetting(entry.name)) or self.ResolvedActionMap[entry.name] or entry.name
         local item = itemName and mq.TLO.FindItem("=" .. itemName)
@@ -2072,6 +2075,13 @@ function Module:OwnsAbilitySetEntry(setName)
     return false
 end
 
+--- Returns the rank of a spell, song or disc that the last loadout scan found, for display only.
+---@param spell MQSpell The spell, song or disc to look up.
+---@return MQSpell The rank we have, or the spell itself if we don't have it.
+function Module:GetOwnedRankSpell(spell)
+    return self.TempSettings.OwnedRankSpells[spell.ID()] or Casting.GetRankSpell(spell)
+end
+
 --- Turns the rez entry named entryName (any case) on or off in each phase that holds it.
 ---@param entryName string? Entry name, matched without regard to case.
 ---@param enabled boolean
@@ -2279,7 +2289,7 @@ end
 -- cast the resolved cure on a live target; allowMem lets an un-gemmed cure spell/song mem on demand
 function Module:CureEntryCast(entry, spell, resolvedName, targetId)
     local entryType = (entry.type or ""):lower()
-    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or spell.RankName()
+    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or Casting.GetRankName(spell)
     Casting.UseEntry(entryType, name, targetId, { allowMem = true, spell = spell, })
     return name
 end
@@ -2440,7 +2450,7 @@ end
 -- cast the resolved dispel on a live target
 function Module:DispelEntryCast(entry, spell, resolvedName, targetId)
     local entryType = (entry.type or ""):lower()
-    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or spell.RankName()
+    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or Casting.GetRankName(spell)
     Casting.UseEntry(entryType, name, targetId, { spell = spell, })
     return name
 end
@@ -2753,7 +2763,7 @@ end
 -- cast the resolved rez on the corpse; allowDead targets the dead corpse, allowMem mems an un-gemmed rez on demand
 function Module:RezEntryCast(entry, spell, resolvedName, corpseId)
     local entryType = (entry.type or ""):lower()
-    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or spell.RankName()
+    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or Casting.GetRankName(spell)
     Casting.UseEntry(entryType, name, corpseId, { allowMem = true, allowDead = true, spell = spell, })
     return name
 end
@@ -3124,7 +3134,7 @@ function Module:DoGetState()
         local mappedAction = entry
 
         if type(mappedAction) ~= "string" then
-            mappedAction = mappedAction.RankName()
+            mappedAction = Casting.GetRankName(mappedAction)
         end
 
         actionMap = actionMap .. string.format("%-20s ==> %s\n", k, mappedAction)
@@ -3132,7 +3142,7 @@ function Module:DoGetState()
     local spellLoadout = "Spell Loadout\n-=-=-=-=-=-=-\n"
 
     for g, s in pairs(self.SpellLoadOut) do
-        spellLoadout = spellLoadout .. string.format("[%-2d] :: %s\n", g, (s.spell.RankName.Name() or "None"))
+        spellLoadout = spellLoadout .. string.format("[%-2d] :: %s\n", g, (Casting.GetRankName(s.spell) or "None"))
     end
 
     local rotationStates = "Current Rotation States\n-=-=-=-=-=-=-=-\n"

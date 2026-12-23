@@ -415,7 +415,7 @@ local _ClassConfig = {
         PreferAegisSpell = function(self)
             if mq.TLO.Me.Level() < 69 or not mq.TLO.FindItem("=Artifact of Aegis")() then return true end
             local vieBuff = self.ResolvedActionMap['SingleVieBuff']
-            return vieBuff and vieBuff() and vieBuff.Name() == "Aegis of Vie" and (vieBuff.RankName.Rank() or 0) >= 2
+            return vieBuff and vieBuff() and vieBuff.Name() == "Aegis of Vie" and (Casting.GetRankSpell(vieBuff).Rank() or 0) >= 2
         end,
         --- Picks between our group symbol spell and the symbol armband we hold.
         ---@return boolean True if the spell should be used.
@@ -425,7 +425,7 @@ local _ClassConfig = {
             if mq.TLO.Me.Level() < 68 or not (elusharBand or mithanielBand) then return true end
             local symbolSpell = self.ResolvedActionMap['GroupSymbolBuff']
             if not (symbolSpell and symbolSpell()) or symbolSpell.Name() ~= "Elushar's Mark" then return false end
-            return not elusharBand or (symbolSpell.RankName.Rank() or 0) >= 2
+            return not elusharBand or (Casting.GetRankSpell(symbolSpell).Rank() or 0) >= 2
         end,
         --- Picks single Vie when we lack group Vie, or for targets outside our group with Out-of-Group Vie on.
         ---@param target MQSpawn? The buff target.
@@ -835,7 +835,7 @@ local _ClassConfig = {
                 load_cond = function(self) return Config:GetSetting('DoGroupElixir') end,
                 cond = function(self, spell)
                     if not Config:GetSetting('GroupElixirUptime') then return false end
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 6
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Song(spell).Duration.TotalSeconds() or 0) < 6
                 end,
             },
             {

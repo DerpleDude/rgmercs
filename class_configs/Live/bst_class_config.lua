@@ -776,7 +776,7 @@ return {
             cond = function(self, combat_state)
                 local downtime = combat_state == "Downtime" and Config:GetSetting('DowntimeFP') and Casting.OkayToBuff()
                 local combat = combat_state == "Combat"
-                return (downtime or combat) and not Casting.IHaveBuff(mq.TLO.Me.AltAbility('Paragon of Spirit').Spell) and Core.CombatActionsCheck()
+                return (downtime or combat) and not Casting.IHaveBuff(Casting.GetAASpell('Paragon of Spirit')) and Core.CombatActionsCheck()
             end,
         },
         {
@@ -909,7 +909,7 @@ return {
                 load_cond = function(self) return Core.GetResolvedActionMapItem('DichoSpell') end,
                 cond = function(self, aaName)
                     local dichoSpell = Core.GetResolvedActionMapItem('DichoSpell')
-                    return not self.Helpers.FlurryActive(self) and (mq.TLO.Me.GemTimer(dichoSpell.RankName())() or -1) > 15
+                    return not self.Helpers.FlurryActive(self) and (mq.TLO.Me.GemTimer(Casting.GetRankName(dichoSpell))() or -1) > 15
                 end,
             },
             {
@@ -961,7 +961,7 @@ return {
                 type = "Spell",
                 load_cond = function(self) return not Casting.CanUseAA("Sha's Reprisal") end,
                 cond = function(self, spell, target)
-                    return Casting.DetSpellCheck(spell) and (spell.RankName.SlowPct() or 0) > (Targeting.GetTargetSlowedPct()) and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
         },
@@ -1068,7 +1068,7 @@ return {
                     --This checks to see if the Growl portion is up on the pet (or about to expire) before using this, those who prefer the swarm pets can use the actual swarm pet spell in conjunction with this for mana savings.
                     --There are some instances where the Growl isn't needed, but that is a giant TODO and of minor benefit.
                     ---@diagnostic disable-next-line: undefined-field -- total seconds not recognized for buffduration
-                    return (mq.TLO.Pet.BuffDuration(spell.RankName.Trigger(2)).TotalSeconds() or 0) < 10
+                    return (mq.TLO.Pet.BuffDuration(Casting.GetRankSpell(spell).Trigger(2)).TotalSeconds() or 0) < 10
                 end,
             },
             {
@@ -1502,7 +1502,7 @@ return {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SlowSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

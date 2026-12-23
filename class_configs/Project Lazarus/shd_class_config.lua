@@ -587,7 +587,7 @@ local _ClassConfig = {
                 tooltip = Tooltips.Skin,
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 60
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 60
                         --laz specific deconflict
                         and not Casting.IHaveBuff("Necrotic Pustules")
                 end,
@@ -597,7 +597,7 @@ local _ClassConfig = {
                 type = "AA",
                 tooltip = Tooltips.HateBuff,
                 load_cond = function() return Config:GetSetting('DoHateBuff') end,
-                active_cond = function(self, aaName) return Casting.IHaveBuff(mq.TLO.Me.AltAbility(aaName).Spell.ID()) end,
+                active_cond = function(self, aaName) return Casting.IHaveBuff(Casting.GetAASpell(aaName).ID()) end,
                 cond = function(self, aaName)
                     return Casting.SelfBuffAACheck(aaName)
                 end,
@@ -648,7 +648,7 @@ local _ClassConfig = {
                 name = "PetHaste",
                 type = "Spell",
                 tooltip = Tooltips.PetHaste,
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell)
                     return Casting.PetBuffCheck(spell)
                 end,
@@ -1157,61 +1157,61 @@ local _ClassConfig = {
         {
             id = 'SpearNuke',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('SpearNuke').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('SpearNuke').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SpearNuke')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('SpearNuke')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SpearNuke')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'Terror',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('Terror').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('Terror').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('Terror')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'Terror2',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('Terror2').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('Terror2').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror2')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('Terror2')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('Terror2')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'LifeTap',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('LifeTap').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('LifeTap').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('LifeTap')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'LifeTap2',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('LifeTap2').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('LifeTap2').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap2')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('LifeTap2')) or "" end,
             AbilityRange = 200,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('LifeTap2')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

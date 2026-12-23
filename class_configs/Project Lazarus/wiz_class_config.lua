@@ -331,7 +331,7 @@ return {
         ---@return boolean True if the harvest spell should be used.
         UseHarvestSpell = function()
             local harvest = Core.GetResolvedActionMapItem('HarvestSpell')
-            return (harvest and harvest.RankName.Name() == "Serenity Harvest") or not Casting.CanUseAA("Harvest of Druzzil")
+            return (harvest and Casting.GetRankName(harvest) == "Serenity Harvest") or not Casting.CanUseAA("Harvest of Druzzil")
         end,
     },
     ['RotationOrder'] = {
@@ -777,7 +777,7 @@ return {
                 type = "Spell",
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return (spell.Level() or 0) > (mq.TLO.Me.AltAbility("Etherealist's Unity").Spell.Trigger(1).Level() or 0) and Casting.SelfBuffCheck(spell)
+                    return (spell.Level() or 0) > (Casting.GetAASpell("Etherealist's Unity").Trigger(1).Level() or 0) and Casting.SelfBuffCheck(spell)
                 end,
             },
             {

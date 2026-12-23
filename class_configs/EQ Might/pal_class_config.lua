@@ -828,7 +828,7 @@ return {
                 load_cond = function(self) return Config:GetSetting('DoWardProc') end,
                 active_cond = function(self, spell) return Casting.IHaveBuff(spell) end,
                 cond = function(self, spell)
-                    return spell.RankName.Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 60
+                    return Casting.GetRankSpell(spell).Stacks() and (mq.TLO.Me.Buff(spell).Duration.TotalSeconds() or 0) < 60
                 end,
             },
             {
@@ -1249,25 +1249,25 @@ return {
         {
             id = 'StunTimer4',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('StunTimer4').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('StunTimer4').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('StunTimer4')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('StunTimer4')) or "" end,
             AbilityRange = 150,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('StunTimer4')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {
             id = 'StunTimer5',
             Type = "Spell",
-            DisplayName = function() return Core.GetResolvedActionMapItem('StunTimer5').RankName.Name() or "" end,
-            AbilityName = function() return Core.GetResolvedActionMapItem('StunTimer5').RankName.Name() or "" end,
+            DisplayName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('StunTimer5')) or "" end,
+            AbilityName = function() return Casting.GetRankName(Core.GetResolvedActionMapItem('StunTimer5')) or "" end,
             AbilityRange = 150,
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('StunTimer5')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
         {

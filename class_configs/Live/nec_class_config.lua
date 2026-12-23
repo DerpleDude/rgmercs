@@ -35,7 +35,7 @@ local _ClassConfig = {
                 type = "AA",
                 name = "Convergence",
                 cond = function(self, spell, target)
-                    return Casting.ReagentCheck(mq.TLO.Me.AltAbility("Convergence").Spell)
+                    return Casting.ReagentCheck(Casting.GetAASpell("Convergence"))
                 end,
             },
         },
@@ -44,7 +44,7 @@ local _ClassConfig = {
                 type = "AA",
                 name = "Convergence",
                 cond = function(self, spell, target)
-                    return Casting.ReagentCheck(mq.TLO.Me.AltAbility("Convergence").Spell)
+                    return Casting.ReagentCheck(Casting.GetAASpell("Convergence"))
                 end,
             },
         },
@@ -1532,13 +1532,13 @@ local _ClassConfig = {
             {
                 name = "PetHaste",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {
                 name = "PetBuff",
                 type = "Spell",
-                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(spell.RankName())() ~= nil end,
+                active_cond = function(self, spell) return mq.TLO.Me.PetBuff(Casting.GetRankName(spell))() ~= nil end,
                 cond = function(self, spell) return Casting.PetBuffCheck(spell) end,
             },
             {
@@ -1571,7 +1571,7 @@ local _ClassConfig = {
         UnityNeeded = function(self, aaName)
             if not Casting.CanUseAA(aaName) then return false end
             local wantLich = Config:GetSetting('DoLich') and mq.TLO.Me.PctMana() <= Config:GetSetting('StartLichMana')
-            local unitySpell = mq.TLO.Me.AltAbility(aaName).Spell
+            local unitySpell = Casting.GetAASpell(aaName)
             for i = 1, unitySpell.NumEffects() do
                 local trigger = unitySpell.Trigger(i)
                 if not (trigger and trigger() and trigger.ID() > 0) then break end
@@ -1592,7 +1592,7 @@ local _ClassConfig = {
             if lichName then return lichName end
 
             local lichSpell = Core.GetResolvedActionMapItem('LichSpell')
-            if lichSpell and lichSpell() and Casting.IHaveBuff(lichSpell) then return lichSpell.RankName() end
+            if lichSpell and lichSpell() and Casting.IHaveBuff(lichSpell) then return Casting.GetRankName(lichSpell) end
 
             return nil
         end,
@@ -1608,7 +1608,7 @@ local _ClassConfig = {
         CancelFlesh = function(self)
             local fleshSpell = self:GetResolvedActionMapItem('FleshBuff')
             if not (fleshSpell and fleshSpell()) then return end
-            Core.DoCmd("/removebuff %s", fleshSpell.RankName())
+            Core.DoCmd("/removebuff %s", Casting.GetRankName(fleshSpell))
         end,
 
         --- Casts our lich spell for /rgl startlich.
@@ -1616,7 +1616,7 @@ local _ClassConfig = {
             local lichSpell = Core.GetResolvedActionMapItem('LichSpell')
 
             if lichSpell and lichSpell() then
-                Casting.UseSpell(lichSpell.RankName.Name(), mq.TLO.Me.ID(), false)
+                Casting.UseSpell(Casting.GetRankName(lichSpell), mq.TLO.Me.ID(), false)
             end
         end,
     },

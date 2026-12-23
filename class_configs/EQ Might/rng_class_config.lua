@@ -662,8 +662,7 @@ return {
                 name = "Outrider's Evasion",
                 type = "AA",
                 cond = function(self, aaName, target)
-                    local weaponShield = Core.GetResolvedActionMapItem('WeaponShield')
-                    return not (weaponShield and mq.TLO.Me.ActiveDisc.Name() == weaponShield.RankName())
+                    return not Casting.DiscActive(Core.GetResolvedActionMapItem('WeaponShield'))
                 end,
             },
             {

@@ -324,7 +324,7 @@ return {
             cond = function(self, combat_state)
                 local downtime = combat_state == "Downtime" and Config:GetSetting('DowntimeFP') and Casting.OkayToBuff()
                 local combat = combat_state == "Combat"
-                return (downtime or combat) and not Casting.IHaveBuff(mq.TLO.Me.AltAbility('Paragon of Spirit').Spell) and Core.CombatActionsCheck()
+                return (downtime or combat) and not Casting.IHaveBuff(Casting.GetAASpell('Paragon of Spirit')) and Core.CombatActionsCheck()
             end,
         },
         {
@@ -451,7 +451,7 @@ return {
                 name = "SlowSpell",
                 type = "Spell",
                 cond = function(self, spell, target)
-                    return Casting.DetSpellCheck(spell) and (spell.RankName.SlowPct() or 0) > (Targeting.GetTargetSlowedPct()) and not Casting.SlowImmuneTarget(target)
+                    return Casting.DetSpellCheck(spell) and Casting.SlowSpellCheck(spell, target)
                 end,
             },
         },
@@ -720,7 +720,7 @@ return {
                 load_cond = function(self) return Config:GetSetting('DoPetSnare') end,
                 cond = function(self, aaName, target)
                     local slowProc = self.ResolvedActionMap['PetSlowProc']
-                    return (slowProc and slowProc() and mq.TLO.Me.PetBuff(slowProc.RankName())() == nil) and Casting.PetBuffAACheck(aaName)
+                    return (slowProc and slowProc() and mq.TLO.Me.PetBuff(Casting.GetRankName(slowProc))() == nil) and Casting.PetBuffAACheck(aaName)
                 end,
             },
             {
@@ -844,7 +844,7 @@ return {
             cond = function(self)
                 local resolvedSpell = Core.GetResolvedActionMapItem('SlowSpell')
                 if not resolvedSpell then return false end
-                return mq.TLO.Me.Gem(resolvedSpell.RankName.Name() or "")() ~= nil
+                return Casting.SpellLoaded(resolvedSpell)
             end,
         },
     },

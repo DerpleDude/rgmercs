@@ -449,7 +449,7 @@ end
 function Module:EntryCast(entry, spell, charmId)
     local entryType = (entry.type or ""):lower()
     local resolvedName = Core.GetResolvedActionMapItem(entry.name) or entry.name
-    local name = (entryType == "aa" or entryType == "item" or entryType == "ability") and resolvedName or spell.RankName()
+    local name = (entryType == "spell" or entryType == "song") and Casting.GetRankName(spell) or resolvedName
     Casting.UseEntry(entryType, name, charmId, { spell = spell, })
 end
 
@@ -553,7 +553,7 @@ function Module:GetCharmAbilityDisplayName(id)
     local entryType = (entry.type or ""):lower()
     if entryType == "spell" or entryType == "song" or entryType == "disc" then
         local spell = self:EntrySpell(entry)
-        return (spell and spell() and spell.RankName()) or entry.name
+        return (spell and spell() and Casting.GetRankName(spell)) or entry.name
     end
     return entry.name
 end
@@ -597,7 +597,7 @@ end
 
 function Module:AnnounceCharm(charmId, entry, spell)
     local target = mq.TLO.Spawn(charmId).CleanName() or "Unknown"
-    local ability = (entry.type or ""):lower() == "aa" and ("AA: " .. entry.name) or spell.RankName()
+    local ability = (entry.type or ""):lower() == "aa" and ("AA: " .. entry.name) or Casting.GetRankName(spell)
     Comms.HandleAnnounce(Comms.FormatChatEvent("Charm", target, ability), Config:GetSetting('CharmAnnounceGroup'),
         Config:GetSetting('CharmAnnounce'), Config:GetSetting('AnnounceToRaidIfInRaid'))
 end
@@ -620,7 +620,7 @@ function Module:CharmAttempt(charmId)
         if (spell.MyCastTime() or 0) > 0 then self:StopCast() end
         self:AnnounceCharm(charmId, entry, spell)
         self.TempSettings.CharmAttemptId = charmId
-        self.TempSettings.LastCharmBuff = ((entry.type or ""):lower() == "aa") and entry.name or spell.RankName()
+        self.TempSettings.LastCharmBuff = ((entry.type or ""):lower() == "aa") and entry.name or Casting.GetRankName(spell)
         Logger.log_debug("Charm: %s on %d", entry.name, charmId)
         self:EntryCast(entry, spell, charmId)
         mq.doevents('ImmuneCharm')
@@ -735,7 +735,7 @@ function Module:GetCharmDuration()
     if not buffName then
         local entry = self:GetSelectedCharmAbility()
         local spell = entry and self:EntrySpell(entry)
-        buffName = (spell and type(spell) ~= "string" and spell()) and spell.RankName() or nil
+        buffName = (spell and type(spell) ~= "string" and spell()) and Casting.GetRankName(spell) or nil
     end
     if not buffName then return nil end
     local dur = mq.TLO.Me.Pet.BuffDuration(buffName)
